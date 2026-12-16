@@ -12,7 +12,8 @@ import {
   ExternalLink,
   Store,
   Compass,
-  ArrowLeft
+  ArrowLeft,
+  BookOpen
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -28,6 +29,7 @@ export const Sidebar: React.FC = () => {
     { to: '/shg', label: 'SHG Management', icon: Users2, badge: 'SHG' },
     { to: '/reviews', label: 'Reviews & Feedback', icon: Star },
     { to: '/credit', label: 'Credit Readiness', icon: TrendingUp },
+    { to: '/guidance', label: 'FSSAI & Fraud Guide', icon: BookOpen, badge: 'Guide' },
   ];
 
   return (

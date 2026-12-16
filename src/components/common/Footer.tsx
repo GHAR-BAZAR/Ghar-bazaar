@@ -83,6 +83,11 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/guidance" className="hover:text-white transition">
+                  FSSAI & Fraud Guidance
+                </Link>
+              </li>
+              <li>
                 <Link to="/reviews" className="hover:text-white transition">
                   Customer Reviews
                 </Link>

@@ -18,9 +18,11 @@ import {
   Heart
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getUI } from '../utils/i18n';
 
 export const LandingPage: React.FC = () => {
-  const { currentStore, stores } = useApp();
+  const { currentStore, userLanguage } = useApp();
+  const ui = getUI(userLanguage);
 
   return (
     <div className="space-y-20 pb-16">
@@ -34,20 +36,20 @@ export const LandingPage: React.FC = () => {
             <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-forest-50 border border-forest-200 text-forest-800 text-xs sm:text-sm font-semibold shadow-xs">
                 <Sparkles className="w-4 h-4 text-gold-500" />
-                <span>Next-Gen Hyperlocal Commerce for Bharat</span>
+                <span>{ui.heroBadge}</span>
               </div>
 
               <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl text-forest-950 tracking-tight leading-[1.12]">
-                Your Business <br className="hidden sm:inline" />
+                {ui.heroTitleStart} <br className="hidden sm:inline" />
                 <span className="text-forest-800 underline decoration-gold-400 decoration-wavy decoration-2">
-                  Deserves to Be Seen.
+                  {ui.heroTitleHighlight}
                 </span>
               </h1>
 
               <p className="text-base sm:text-lg text-charcoal-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
-                Turn your thela, home kitchen or handmade products into a digital business in minutes. 
+                {ui.heroSub}
                 <span className="font-semibold text-forest-900 ml-1">
-                  "Speak once, get a ready-to-sell brand."
+                  "{ui.tagline}"
                 </span>
               </p>
 
@@ -58,7 +60,7 @@ export const LandingPage: React.FC = () => {
                   className="w-full sm:w-auto px-7 py-4 bg-forest-800 hover:bg-forest-900 text-white rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-premium hover:shadow-glow transition-all transform hover:-translate-y-0.5 group"
                 >
                   <Sparkles className="w-5 h-5 text-gold-300 group-hover:rotate-12 transition-transform" />
-                  <span>Create My Store Free</span>
+                  <span>{ui.heroCtaPrimary}</span>
                   <ArrowRight className="w-4 h-4 text-gold-300" />
                 </Link>
 
@@ -67,7 +69,7 @@ export const LandingPage: React.FC = () => {
                   className="w-full sm:w-auto px-6 py-4 bg-white hover:bg-sand-50 text-forest-900 border border-sand-300 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition shadow-soft"
                 >
                   <Store className="w-5 h-5 text-forest-700" />
-                  <span>Explore Local Businesses</span>
+                  <span>{ui.heroCtaSecondary}</span>
                 </Link>
               </div>
 
@@ -133,9 +135,12 @@ export const LandingPage: React.FC = () => {
                           <p className="text-[10px] text-charcoal-500">Fresh homemade pure desi ghee</p>
                           <p className="text-xs font-black text-forest-800 mt-0.5">₹180</p>
                         </div>
-                        <button className="px-2.5 py-1 bg-forest-800 text-gold-300 rounded-lg text-[11px] font-bold shrink-0">
+                        <Link
+                          to={`/store/${currentStore.id}`}
+                          className="px-2.5 py-1 bg-forest-800 text-gold-300 rounded-lg text-[11px] font-bold shrink-0 hover:bg-forest-900 transition"
+                        >
                           Add +
-                        </button>
+                        </Link>
                       </div>
 
                       <div className="p-2 bg-white rounded-xl border border-sand-200 flex items-center justify-between gap-2 shadow-xs">
@@ -144,9 +149,12 @@ export const LandingPage: React.FC = () => {
                           <p className="text-[10px] text-charcoal-500">100% whole wheat chakki atta</p>
                           <p className="text-xs font-black text-forest-800 mt-0.5">₹60</p>
                         </div>
-                        <button className="px-2.5 py-1 bg-forest-800 text-gold-300 rounded-lg text-[11px] font-bold shrink-0">
+                        <Link
+                          to={`/store/${currentStore.id}`}
+                          className="px-2.5 py-1 bg-forest-800 text-gold-300 rounded-lg text-[11px] font-bold shrink-0 hover:bg-forest-900 transition"
+                        >
                           Add +
-                        </button>
+                        </Link>
                       </div>
 
                       {/* CTA bar inside phone */}
@@ -294,10 +302,10 @@ export const LandingPage: React.FC = () => {
                 link: '/reviews'
               },
               {
-                title: 'Credit Readiness',
-                desc: 'Turn daily digital sales logs into creditworthiness for PM SVANidhi, MUDRA, and bank micro-loans.',
+                title: 'Credit Readiness & FSSAI',
+                desc: 'Turn daily digital sales logs into PM SVANidhi & MUDRA eligibility, plus FSSAI & UPI fraud guidance.',
                 icon: ShieldCheck,
-                link: '/credit'
+                link: '/guidance'
               }
             ].map((feature, idx) => {
               const Icon = feature.icon;

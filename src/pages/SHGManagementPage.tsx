@@ -19,12 +19,17 @@ import { SHGMember } from '../types';
 import { DisclaimerBanner } from '../components/common/DisclaimerBanner';
 
 export const SHGManagementPage: React.FC = () => {
-  const { shgGroup, shgMembers, updateMemberContribution, recordSHGPayout } = useApp();
+  const { shgGroup, shgMembers, updateMemberContribution, recordSHGPayout, addSHGMember } = useApp();
 
   const [selectedMember, setSelectedMember] = useState<SHGMember | null>(null);
   const [contributionUnits, setContributionUnits] = useState('5');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [payoutModalMember, setPayoutModalMember] = useState<SHGMember | null>(null);
+  const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState('Artisan Weaver & Craft');
+  const [newMemberPhone, setNewMemberPhone] = useState('+91 ');
+  const [newMemberSkill, setNewMemberSkill] = useState('');
 
   const totalMembersCount = shgMembers.length;
   const totalItemsContributed = shgMembers.reduce((sum, m) => sum + m.itemsContributedCount, 0);
@@ -54,6 +59,24 @@ export const SHGManagementPage: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  const handleCreateMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMemberName.trim()) return;
+    addSHGMember({
+      name: newMemberName.trim(),
+      role: newMemberRole.trim() || 'Artisan Contributor',
+      phone: newMemberPhone.trim() || '+91 98000 11223',
+      itemsContributedCount: 0,
+      totalEarningsShare: 0,
+      specialtySkill: newMemberSkill.trim() || 'Handcrafted Packaging',
+    });
+    setToastMessage(`Added ${newMemberName.trim()} to ${shgGroup.name}!`);
+    setNewMemberName('');
+    setNewMemberSkill('');
+    setShowAddMemberModal(false);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
   return (
     <div className="space-y-6">
       
@@ -80,11 +103,19 @@ export const SHGManagementPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="px-3.5 py-1.5 bg-emerald-50 text-emerald-800 rounded-xl text-xs font-bold border border-emerald-200 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>Government Registered SHG</span>
           </span>
+          <button
+            type="button"
+            onClick={() => setShowAddMemberModal(true)}
+            className="px-4 py-2 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+          >
+            <Plus className="w-4 h-4 text-gold-300" />
+            <span>Add Artisan Member</span>
+          </button>
         </div>
       </div>
 
@@ -334,6 +365,76 @@ export const SHGManagementPage: React.FC = () => {
                 Simulate Transfer
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Artisan Member Modal */}
+      {showAddMemberModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-sand-200">
+            <h3 className="font-bold text-base text-forest-950 mb-1">
+              Onboard New SHG Woman Artisan
+            </h3>
+            <p className="text-xs text-charcoal-500 mb-4">
+              Add a collective member to track shared production batches and payouts.
+            </p>
+            <form onSubmit={handleCreateMember} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">Artisan Name*</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Kamla Devi"
+                  value={newMemberName}
+                  onChange={(e) => setNewMemberName(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">Collective Role</label>
+                <input
+                  type="text"
+                  value={newMemberRole}
+                  onChange={(e) => setNewMemberRole(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">Specialty Craft / Skill</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Hand Embroidery & Packaging"
+                  value={newMemberSkill}
+                  onChange={(e) => setNewMemberSkill(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">Mobile Number</label>
+                <input
+                  type="tel"
+                  value={newMemberPhone}
+                  onChange={(e) => setNewMemberPhone(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div className="pt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddMemberModal(false)}
+                  className="w-1/2 py-2 rounded-xl border border-sand-300 font-semibold text-charcoal-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="w-1/2 py-2 rounded-xl bg-forest-800 hover:bg-forest-900 text-white font-bold shadow-md"
+                >
+                  Add Member
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

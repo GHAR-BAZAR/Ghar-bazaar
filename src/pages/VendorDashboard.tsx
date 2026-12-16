@@ -14,7 +14,8 @@ import {
   CheckCircle2, 
   ArrowUpRight,
   Sparkles,
-  Users2
+  Globe,
+  BookOpen
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { 
@@ -35,10 +36,11 @@ export const VendorDashboard: React.FC = () => {
   const { 
     currentStore, 
     currentStoreProducts, 
-    orders, 
-    transactions, 
+    currentStoreOrders, 
+    currentStoreTransactions, 
     recordSale,
-    updateOrderStatus 
+    updateOrderStatus,
+    toggleStoreONDC
   } = useApp();
 
   const [showQR, setShowQR] = useState(false);
@@ -49,11 +51,13 @@ export const VendorDashboard: React.FC = () => {
   const [saleNote, setSaleNote] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Compute metrics
-  const totalSales = transactions.reduce((acc, t) => acc + t.amount, 0);
-  const todayOrders = orders.length;
+  // Compute store-scoped metrics
+  const totalSales = currentStoreTransactions.reduce((acc, t) => acc + t.amount, 0);
+  const todayOrders = currentStoreOrders.length;
+  const activeOrdersCount = currentStoreOrders.filter(o => o.status !== 'Delivered').length;
+  const deliveredOrdersCount = currentStoreOrders.filter(o => o.status === 'Delivered').length;
   const activeProducts = currentStoreProducts.filter(p => p.status === 'available').length;
-  const storeVisits = 482; // realistic mock traffic
+  const storeVisits = 482 + currentStoreOrders.length * 14;
   const outOfStockProducts = currentStoreProducts.filter(p => p.status !== 'available');
 
   // Chart data (weekly performance)
@@ -171,7 +175,7 @@ export const VendorDashboard: React.FC = () => {
             <span className="text-2xl sm:text-3xl font-black text-forest-950">{todayOrders}</span>
           </div>
           <div className="mt-2 text-[11px] text-charcoal-500 font-medium">
-            3 Active • 1 Delivered
+            {activeOrdersCount} Active • {deliveredOrdersCount} Delivered
           </div>
         </div>
 
@@ -210,57 +214,97 @@ export const VendorDashboard: React.FC = () => {
 
       </div>
 
-      {/* Quick Actions Panel */}
-      <div className="bg-white p-5 rounded-3xl border border-sand-200 shadow-soft">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-charcoal-500 mb-3">
-          Quick Actions for Vendor
-        </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          <Link
-            to="/inventory"
-            className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
-          >
-            <Plus className="w-4 h-4 text-forest-800 mb-1 group-hover:scale-110 transition-transform" />
-            <div className="font-bold text-xs text-forest-950">Add Product</div>
-            <div className="text-[10px] text-charcoal-500">New dish or item</div>
-          </Link>
+      {/* Quick Actions & ONDC Readiness Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 bg-white p-5 rounded-3xl border border-sand-200 shadow-soft">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-charcoal-500 mb-3">
+            Quick Actions for Vendor
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <Link
+              to="/inventory"
+              className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
+            >
+              <Plus className="w-4 h-4 text-forest-800 mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-forest-950">Add Product</div>
+              <div className="text-[10px] text-charcoal-500">New dish or item</div>
+            </Link>
 
-          <Link
-            to="/inventory"
-            className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
-          >
-            <Package className="w-4 h-4 text-forest-800 mb-1 group-hover:scale-110 transition-transform" />
-            <div className="font-bold text-xs text-forest-950">Update Stock</div>
-            <div className="text-[10px] text-charcoal-500">Toggle Sold Out</div>
-          </Link>
+            <Link
+              to="/guidance"
+              className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
+            >
+              <BookOpen className="w-4 h-4 text-forest-800 mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-forest-950">FSSAI & Safety</div>
+              <div className="text-[10px] text-charcoal-500">Licenses & tips</div>
+            </Link>
+
+            <button
+              onClick={() => setShowQR(true)}
+              className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
+            >
+              <QrCode className="w-4 h-4 text-gold-600 mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-forest-950">Generate QR</div>
+              <div className="text-[10px] text-charcoal-500">Print tent card</div>
+            </button>
+
+            <button
+              onClick={() => setShowRecordSaleModal(true)}
+              className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
+            >
+              <IndianRupee className="w-4 h-4 text-emerald-700 mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-forest-950">Record Sale</div>
+              <div className="text-[10px] text-charcoal-500">Cash or UPI log</div>
+            </button>
+
+            <Link
+              to={`/store/${currentStore.id}`}
+              target="_blank"
+              className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
+            >
+              <ExternalLink className="w-4 h-4 text-forest-800 mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-forest-950">View Storefront</div>
+              <div className="text-[10px] text-charcoal-500">Live public view</div>
+            </Link>
+          </div>
+        </div>
+
+        {/* One-Tap ONDC Readiness Card */}
+        <div className="bg-forest-900 text-white p-5 rounded-3xl shadow-soft flex flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5 text-gold-300 text-xs font-bold">
+                <Globe className="w-4 h-4" />
+                <span>One-Tap ONDC Readiness</span>
+              </div>
+              <p className="text-[11px] text-sage-200 mt-1">
+                Publish your digital catalog in Open Network format for local buyer apps.
+              </p>
+            </div>
+            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+              currentStore.ondcEnabled !== false
+                ? 'bg-emerald-500 text-white'
+                : 'bg-forest-800 text-sage-300'
+            }`}>
+              {currentStore.ondcEnabled !== false ? 'Ready' : 'Paused'}
+            </span>
+          </div>
 
           <button
-            onClick={() => setShowQR(true)}
-            className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
+            type="button"
+            onClick={() => {
+              toggleStoreONDC(currentStore.id);
+              setToastMessage(
+                currentStore.ondcEnabled !== false
+                  ? 'Paused ONDC catalog listing'
+                  : `${currentStore.name} marked ONDC-Ready!`
+              );
+              setTimeout(() => setToastMessage(null), 2500);
+            }}
+            className="w-full py-2 bg-gold-400 hover:bg-gold-500 text-forest-950 rounded-xl text-xs font-bold transition"
           >
-            <QrCode className="w-4 h-4 text-gold-600 mb-1 group-hover:scale-110 transition-transform" />
-            <div className="font-bold text-xs text-forest-950">Generate QR</div>
-            <div className="text-[10px] text-charcoal-500">Print tent card</div>
+            {currentStore.ondcEnabled !== false ? 'Toggle ONDC Status (Active)' : 'Enable One-Tap ONDC'}
           </button>
-
-          <button
-            onClick={() => setShowRecordSaleModal(true)}
-            className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
-          >
-            <IndianRupee className="w-4 h-4 text-emerald-700 mb-1 group-hover:scale-110 transition-transform" />
-            <div className="font-bold text-xs text-forest-950">Record Sale</div>
-            <div className="text-[10px] text-charcoal-500">Cash or UPI log</div>
-          </button>
-
-          <Link
-            to={`/store/${currentStore.id}`}
-            target="_blank"
-            className="p-3 rounded-2xl border border-sand-200 bg-sand-50 hover:bg-forest-50 hover:border-forest-300 text-left transition group"
-          >
-            <ExternalLink className="w-4 h-4 text-forest-800 mb-1 group-hover:scale-110 transition-transform" />
-            <div className="font-bold text-xs text-forest-950">View Storefront</div>
-            <div className="text-[10px] text-charcoal-500">Live public view</div>
-          </Link>
         </div>
       </div>
 
@@ -391,14 +435,26 @@ export const VendorDashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-sand-200">
-              {orders.map(order => (
+              {currentStoreOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-charcoal-500">
+                    No customer orders recorded for {currentStore.name} yet. Share your QR code or place a test order on the storefront!
+                  </td>
+                </tr>
+              ) : (
+                currentStoreOrders.map(order => (
                 <tr key={order.id} className="hover:bg-sand-50/50 transition">
                   <td className="py-3 px-5 font-mono font-bold text-forest-900">
                     {order.id}
                   </td>
                   <td className="py-3 px-5">
                     <div className="font-semibold text-charcoal-900">{order.customerName}</div>
-                    <div className="text-[10px] text-charcoal-400">{order.deliveryType}</div>
+                    <div className="text-[10px] text-charcoal-400">
+                      {order.deliveryType}{order.orderMode && order.orderMode !== 'Instant' ? ` • ${order.orderMode}` : ''}
+                    </div>
+                    {order.scheduledSlot && (
+                      <div className="text-[10px] font-semibold text-forest-700">{order.scheduledSlot}</div>
+                    )}
                   </td>
                   <td className="py-3 px-5 text-charcoal-700">
                     {order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}
@@ -419,6 +475,8 @@ export const VendorDashboard: React.FC = () => {
                         ? 'bg-emerald-100 text-emerald-800'
                         : order.status === 'Preparing'
                         ? 'bg-blue-100 text-blue-800'
+                        : order.status === 'Ready'
+                        ? 'bg-purple-100 text-purple-800'
                         : 'bg-amber-100 text-amber-800'
                     }`}>
                       {order.status === 'Delivered' && <CheckCircle2 className="w-3 h-3" />}
@@ -427,6 +485,22 @@ export const VendorDashboard: React.FC = () => {
                     </span>
                   </td>
                   <td className="py-3 px-5 text-right">
+                    {order.status === 'Received' && (
+                      <button
+                        onClick={() => updateOrderStatus(order.id, 'Preparing')}
+                        className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-semibold transition mr-1"
+                      >
+                        Start Preparing
+                      </button>
+                    )}
+                    {order.status === 'Preparing' && (
+                      <button
+                        onClick={() => updateOrderStatus(order.id, 'Ready')}
+                        className="px-2.5 py-1 bg-gold-400 hover:bg-gold-500 text-forest-950 rounded-lg text-[10px] font-semibold transition mr-1"
+                      >
+                        Mark Ready
+                      </button>
+                    )}
                     {order.status !== 'Delivered' && (
                       <button
                         onClick={() => updateOrderStatus(order.id, 'Delivered')}
@@ -437,7 +511,8 @@ export const VendorDashboard: React.FC = () => {
                     )}
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
         </div>

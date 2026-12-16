@@ -29,7 +29,7 @@ import {
 import { DisclaimerBanner } from '../components/common/DisclaimerBanner';
 
 export const SalesPaymentsPage: React.FC = () => {
-  const { currentStore, transactions, recordSale } = useApp();
+  const { currentStore, currentStoreTransactions, recordSale } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
@@ -43,10 +43,10 @@ export const SalesPaymentsPage: React.FC = () => {
   const [saleNote, setSaleNote] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Compute metrics
-  const totalRevenue = transactions.reduce((sum, t) => sum + t.amount, 0);
-  const upiTransactions = transactions.filter(t => t.type === 'UPI');
-  const cashTransactions = transactions.filter(t => t.type === 'Cash');
+  // Compute store-scoped metrics
+  const totalRevenue = currentStoreTransactions.reduce((sum, t) => sum + t.amount, 0);
+  const upiTransactions = currentStoreTransactions.filter(t => t.type === 'UPI');
+  const cashTransactions = currentStoreTransactions.filter(t => t.type === 'Cash');
   const upiTotal = upiTransactions.reduce((sum, t) => sum + t.amount, 0);
   const cashTotal = cashTransactions.reduce((sum, t) => sum + t.amount, 0);
   const upiPercent = totalRevenue > 0 ? Math.round((upiTotal / totalRevenue) * 100) : 0;
@@ -67,7 +67,7 @@ export const SalesPaymentsPage: React.FC = () => {
     { day: 'Sun', UPI: 3400, Cash: 700 },
   ];
 
-  const filteredTransactions = transactions.filter(t => {
+  const filteredTransactions = currentStoreTransactions.filter(t => {
     const matchesSearch = t.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       t.note.toLowerCase().includes(searchQuery.toLowerCase()) ||
       t.id.toLowerCase().includes(searchQuery.toLowerCase());
@@ -98,7 +98,29 @@ export const SalesPaymentsPage: React.FC = () => {
   };
 
   const handleSimulateExport = () => {
-    setToastMessage('Exported monthly ledger CSV to downloads!');
+    const headers = ['Txn ID', 'Store', 'Customer', 'Phone', 'Mode', 'Amount (INR)', 'Timestamp', 'Note'];
+    const rows = filteredTransactions.map((t) => [
+      t.id,
+      currentStore.name,
+      `"${t.customerName.replace(/"/g, '""')}"`,
+      t.customerPhone || '',
+      t.type,
+      String(t.amount),
+      `"${t.timestamp}"`,
+      `"${t.note.replace(/"/g, '""')}"`,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `gharbazaar-${currentStore.id}-ledger.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setToastMessage(`Downloaded ${filteredTransactions.length} transactions as CSV!`);
     setTimeout(() => setToastMessage(null), 3000);
   };
 
@@ -162,7 +184,7 @@ export const SalesPaymentsPage: React.FC = () => {
           </div>
           <div className="mt-2 text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>Across all {transactions.length} sales</span>
+            <span>Across all {currentStoreTransactions.length} sales</span>
           </div>
         </div>
 
@@ -316,7 +338,7 @@ export const SalesPaymentsPage: React.FC = () => {
               onChange={(e) => setFilterType(e.target.value)}
               className="px-3 py-2 bg-sand-50 rounded-xl border border-sand-200 text-xs font-semibold text-charcoal-800 focus:outline-none"
             >
-              <option value="all">All Modes ({transactions.length})</option>
+              <option value="all">All Modes ({currentStoreTransactions.length})</option>
               <option value="UPI">UPI Transactions Only</option>
               <option value="Cash">Cash Transactions Only</option>
             </select>

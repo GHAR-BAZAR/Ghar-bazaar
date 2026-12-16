@@ -96,17 +96,22 @@ export const AIStorefrontGenerator: React.FC = () => {
   const [publishedStoreId, setPublishedStoreId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Handle local image file uploads via standard input
+  // Handle local image file uploads persisted via Data URL
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files) {
-      const newUrls: string[] = [];
-      Array.from(files).slice(0, 5).forEach(file => {
-        const url = URL.createObjectURL(file);
-        newUrls.push(url);
+    if (!files) return;
+
+    Array.from(files)
+      .slice(0, Math.max(0, 5 - uploadedImages.length))
+      .forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            setUploadedImages((prev) => [...prev, reader.result as string].slice(0, 5));
+          }
+        };
+        reader.readAsDataURL(file);
       });
-      setUploadedImages(prev => [...prev, ...newUrls].slice(0, 5));
-    }
   };
 
   const addPresetImage = (url: string) => {
@@ -119,60 +124,206 @@ export const AIStorefrontGenerator: React.FC = () => {
     setUploadedImages(prev => prev.filter((_, i) => i !== index));
   };
 
-  // Run simulated AI reasoning
-  const triggerAIGeneration = () => {
-    setIsGenerating(true);
-    setAiGenerationStage(1);
+  const buildCategoryCatalog = (
+    cat: BusinessCategory,
+    transcript: string,
+    photos: string[]
+  ) => {
+    const priceMatches = Array.from(
+      transcript.matchAll(/(?:₹\s*|rs\.?\s*|rupees\s*)(\d+)|(\d+)\s*(?:rupaye|rupees|rs|\/-)/gi)
+    ).map((m) => Number(m[1] || m[2])).filter((n) => n >= 10 && n <= 10000);
 
-    setTimeout(() => setAiGenerationStage(2), 900);
-    setTimeout(() => setAiGenerationStage(3), 1800);
-    setTimeout(() => setAiGenerationStage(4), 2700);
-
-    setTimeout(() => {
-      // Produce realistic, context-aware AI results based on user input
-      const brandNameGenerated = businessName.trim() 
-        ? businessName 
-        : category === 'Street Food' 
-        ? 'Swad Desi Samosa Express' 
-        : category === 'Home Kitchen'
-        ? 'Annapurna Ghar Ki Rasoi'
-        : 'Virasat Handmade Collectives';
-
-      const taglineGenerated = category === 'Street Food'
-        ? 'Har bite mein purani Dilli ka crispy swaad'
-        : 'Ghar ka bana taaza bhojan, bina milaawat';
-
-      const storyGenerated = `${ownerName} has been crafting authentic recipes in ${cityLocation}. Every batch is prepared daily using traditional ingredients and zero artificial preservatives.`;
-
-      const aiProducts = [
+    const templates: Record<
+      BusinessCategory,
+      Array<{ name: string; hindiName: string; desc: string; price: number; label: string }>
+    > = {
+      'Street Food': [
         {
           name: 'Special Crispy Khasta Samosa (2 Pcs)',
           hindiName: 'देसी घी खस्ता समोसा',
           desc: 'Spiced potato filling with roasted cashews, served with mint-coriander and sweet saunth chutneys.',
           price: 40,
-          cost: 16,
           label: 'Crispy & Fresh',
-          image: uploadedImages[0] || samplePhotoPresets[0].url
         },
         {
-          name: 'Royal Bedmi Puri & Rasedar Aloo Subzi',
-          hindiName: 'शाही बेड़मी पूरी और रसेदार आलू',
+          name: 'Bedmi Puri & Rasedar Aloo Subzi',
+          hindiName: 'बेड़मी पूरी और रसेदार आलू',
           desc: 'Slow-simmered spicy potato curry served with 4 puffed urad dal puris.',
           price: 80,
-          cost: 32,
           label: 'Breakfast Special',
-          image: uploadedImages[1] || samplePhotoPresets[1].url
         },
         {
           name: 'Adrak Elaichi Masala Chai (Kulhad)',
           hindiName: 'अदरक इलायची कुल्हड़ चाय',
-          desc: 'Brewed with real milk, crushed hill ginger and green cardamom.',
+          desc: 'Brewed fresh with crushed hill ginger and green cardamom.',
           price: 25,
-          cost: 9,
           label: 'Customer Favorite',
-          image: uploadedImages[2] || samplePhotoPresets[2].url
-        }
-      ];
+        },
+      ],
+      'Home Kitchen': [
+        {
+          name: 'Ghar Jaisi Dal Makhani & Jeera Rice Thali',
+          hindiName: 'घर की दाल मखनी और जीरा राइस थाली',
+          desc: 'Slow-cooked lentils in pure desi ghee with 4 phulkas, rice, salad and raita.',
+          price: 180,
+          label: 'Daily Tiffin Hit',
+        },
+        {
+          name: 'Rajma Chawal Comfort Bowl',
+          hindiName: 'पंजाबी राजमा चावल',
+          desc: 'Homestyle jammu rajma simmered with ginger-garlic masala over steamed basmati rice.',
+          price: 140,
+          label: 'Light & Wholesome',
+        },
+        {
+          name: 'Tawa Phulka Pack (5 Rotis + Ghee)',
+          hindiName: 'तवा देसी घी फुल्का (5)',
+          desc: '100% chakki whole wheat rotis brushed with pure cow ghee.',
+          price: 60,
+          label: 'Fresh Order',
+        },
+      ],
+      'Pickles & Spices': [
+        {
+          name: 'Sun-Dried Bihari Mango Pickle (500g Jar)',
+          hindiName: 'धूप में पका आम का देसी अचार',
+          desc: 'Hand-cut raw mangoes cured in cold-pressed mustard oil and roasted panch-phoran spices.',
+          price: 220,
+          label: 'Zero Preservatives',
+        },
+        {
+          name: 'Stuffed Red Chilli Achaar (400g)',
+          hindiName: 'बनारसी भरवां लाल मिर्च अचार',
+          desc: 'Sun-dried red chillies stuffed with tangy amchoor, fennel, and mustard seeds.',
+          price: 240,
+          label: 'Heritage Recipe',
+        },
+        {
+          name: 'Homemade Haldi & Garam Masala Pack',
+          hindiName: 'चक्की पिसा गरम मसाला',
+          desc: 'Small-batch stone-ground aromatic spices packed fresh weekly.',
+          price: 150,
+          label: '100% Pure',
+        },
+      ],
+      'Handicrafts & Art': [
+        {
+          name: 'Hand-Block Printed Cotton Tote Bag',
+          hindiName: 'सांगानेरी ब्लॉक प्रिंट कॉटन बैग',
+          desc: 'Natural vegetable-dyed heavy canvas tote bag crafted by village women artisans.',
+          price: 350,
+          label: 'SHG Handcrafted',
+        },
+        {
+          name: 'Hand-Painted Terracotta Diya Set (6 Pcs)',
+          hindiName: 'हाथ से सजे मिट्टी के दीये',
+          desc: 'Wheel-thrown clay diyas painted with traditional festive motifs.',
+          price: 240,
+          label: 'Eco Friendly',
+        },
+        {
+          name: 'Natural Indigo Cushion Cover Pair',
+          hindiName: 'नील रंगाई कुशन कवर',
+          desc: 'Hand-stitched pure cotton cushion covers with wooden button closure.',
+          price: 450,
+          label: 'Artisan Special',
+        },
+      ],
+      'Bakery & Sweets': [
+        {
+          name: 'Desi Ghee Besan Ladoo Box (500g)',
+          hindiName: 'देसी घी बेसन लड्डू',
+          desc: 'Slow-roasted coarse gram flour with cardamom and crunchy melon seeds.',
+          price: 280,
+          label: 'Festive Favorite',
+        },
+        {
+          name: 'Atta Jaggery Dry-Fruit Cookies (300g)',
+          hindiName: 'आटा और गुड़ के बिस्कुट',
+          desc: 'Baked fresh with zero maida and zero refined sugar.',
+          price: 160,
+          label: 'Healthy Bake',
+        },
+        {
+          name: 'Homemade Eggless Milk Cake (400g)',
+          hindiName: 'शुद्ध खोया मिल्क केक',
+          desc: 'Caramelized slow-reduced farm milk sweet.',
+          price: 260,
+          label: 'Fresh Batch',
+        },
+      ],
+      'Traditional Clothing': [
+        {
+          name: 'Handloom Cotton Kurta Dupatta Set',
+          hindiName: 'शुद्ध सूती हैंडलूम कुर्ता सेट',
+          desc: 'Breathable hand-spun cotton fabric with delicate hand embroidery.',
+          price: 890,
+          label: 'Pure Handloom',
+        },
+        {
+          name: 'Chikankari Cotton Stole',
+          hindiName: 'लखनवी चिकनकारी दुपट्टा',
+          desc: 'Hand-embroidered lightweight everyday stole.',
+          price: 480,
+          label: 'Artisan Made',
+        },
+        {
+          name: 'Traditional Embroidered Potli Clutch',
+          hindiName: 'कशीदाकारी पोटली बैग',
+          desc: 'Festive silk-cotton potli finished with handmade tassels.',
+          price: 320,
+          label: 'Wedding Special',
+        },
+      ],
+    };
+
+    const selected = templates[cat] || templates['Home Kitchen'];
+    return selected.map((item, idx) => {
+      const price = priceMatches[idx] || item.price;
+      const cost = Math.round(price * 0.44);
+      return {
+        ...item,
+        price,
+        cost,
+        image: photos[idx] || samplePhotoPresets[idx % samplePhotoPresets.length].url,
+      };
+    });
+  };
+
+  // Run simulated AI reasoning grounded in user details + voice transcript
+  const triggerAIGeneration = () => {
+    setIsGenerating(true);
+    setAiGenerationStage(1);
+
+    setTimeout(() => setAiGenerationStage(2), 700);
+    setTimeout(() => setAiGenerationStage(3), 1400);
+    setTimeout(() => setAiGenerationStage(4), 2100);
+
+    setTimeout(() => {
+      const defaultBrandByCategory: Record<BusinessCategory, string> = {
+        'Street Food': `${ownerName.split(' ')[0] || 'Desi'} Ji Swad Express`,
+        'Home Kitchen': `${ownerName.split(' ')[0] || 'Annapurna'} Ghar Ki Rasoi`,
+        'Pickles & Spices': `${ownerName.split(' ')[0] || 'Dadi Maa'} Desi Achaar Bhandar`,
+        'Handicrafts & Art': 'Virasat Women Artisan Collective',
+        'Bakery & Sweets': 'Shuddh Desi Mithai & Bakes',
+        'Traditional Clothing': 'Parampara Handloom Studio',
+      };
+
+      const defaultTaglineByCategory: Record<BusinessCategory, string> = {
+        'Street Food': 'Har bite mein ghar jaisa crispy aur taaza swaad',
+        'Home Kitchen': 'Maa ke haathon jaisa shuddh aur taaza bhojan',
+        'Pickles & Spices': '100% dhoop mein paka, bina kisi milawat ke',
+        'Handicrafts & Art': 'Gaon aur shahar ki mahila karigaron ki kala',
+        'Bakery & Sweets': 'Shuddh desi ghee aur taaze ingredients se bana',
+        'Traditional Clothing': 'Paramparik hathkargha aur shuddh sooti vastra',
+      };
+
+      const brandNameGenerated = businessName.trim() || defaultBrandByCategory[category];
+      const taglineGenerated = defaultTaglineByCategory[category];
+      const snippet = voiceTranscript.trim().slice(0, 140);
+      const storyGenerated = `${ownerName} crafts authentic ${category.toLowerCase()} in ${cityLocation}. "${snippet}${voiceTranscript.length > 140 ? '...' : ''}"`;
+
+      const aiProducts = buildCategoryCatalog(category, voiceTranscript, uploadedImages);
 
       setGeneratedBrand({
         name: brandNameGenerated,
@@ -183,7 +334,7 @@ export const AIStorefrontGenerator: React.FC = () => {
 
       setIsGenerating(false);
       setCurrentStep(4);
-    }, 3600);
+    }, 2800);
   };
 
   // Step 5: Publish Store
@@ -521,6 +672,7 @@ export const AIStorefrontGenerator: React.FC = () => {
           <VoiceRecorder
             value={voiceTranscript}
             onTranscriptChange={(text) => setVoiceTranscript(text)}
+            speechLang={prefLanguage === 'en' ? 'en-IN' : prefLanguage === 'mr' ? 'mr-IN' : prefLanguage === 'ta' ? 'ta-IN' : 'hi-IN'}
           />
 
           <div className="pt-4 flex items-center justify-between">
@@ -577,19 +729,25 @@ export const AIStorefrontGenerator: React.FC = () => {
           ) : generatedBrand && (
             <>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-sand-200 pb-4">
-                <div>
+                <div className="flex-1 space-y-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                    AI Brand Identity Generated
+                    AI Brand Identity Generated (Editable)
                   </span>
-                  <h2 className="font-display font-black text-2xl text-forest-950 mt-1">
-                    {generatedBrand.name}
-                  </h2>
-                  <p className="text-xs text-charcoal-600 italic">
-                    "{generatedBrand.tagline}"
-                  </p>
+                  <input
+                    type="text"
+                    value={generatedBrand.name}
+                    onChange={(e) => setGeneratedBrand({ ...generatedBrand, name: e.target.value })}
+                    className="w-full font-display font-black text-2xl text-forest-950 bg-sand-50 px-3 py-1.5 rounded-xl border border-sand-300 focus:outline-none focus:border-forest-600"
+                  />
+                  <input
+                    type="text"
+                    value={generatedBrand.tagline}
+                    onChange={(e) => setGeneratedBrand({ ...generatedBrand, tagline: e.target.value })}
+                    className="w-full text-xs text-charcoal-700 italic bg-sand-50 px-3 py-1.5 rounded-xl border border-sand-200 focus:outline-none focus:border-forest-600"
+                  />
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 self-start">
                   <button
                     onClick={triggerAIGeneration}
                     className="px-3 py-1.5 bg-sand-100 hover:bg-sand-200 text-charcoal-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition"
@@ -601,9 +759,14 @@ export const AIStorefrontGenerator: React.FC = () => {
               </div>
 
               {/* Story */}
-              <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 text-xs text-charcoal-700 leading-relaxed">
-                <span className="font-bold text-forest-900 block mb-1">Generated Vendor Story:</span>
-                {generatedBrand.story}
+              <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 text-xs text-charcoal-700 leading-relaxed space-y-1.5">
+                <span className="font-bold text-forest-900 block">Generated Vendor Story (You can refine):</span>
+                <textarea
+                  rows={2}
+                  value={generatedBrand.story}
+                  onChange={(e) => setGeneratedBrand({ ...generatedBrand, story: e.target.value })}
+                  className="w-full p-2 bg-white rounded-xl border border-sand-300 text-xs text-charcoal-800 focus:outline-none focus:border-forest-600"
+                />
               </div>
 
               {/* Generated Products Catalog Preview */}
@@ -623,16 +786,36 @@ export const AIStorefrontGenerator: React.FC = () => {
                       </div>
 
                       <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
-                        <div>
-                          <h4 className="font-bold text-sm text-forest-950">{item.name}</h4>
+                        <div className="space-y-1.5">
+                          <input
+                            type="text"
+                            value={item.name}
+                            onChange={(e) => {
+                              const next = [...generatedBrand.products];
+                              next[idx] = { ...next[idx], name: e.target.value };
+                              setGeneratedBrand({ ...generatedBrand, products: next });
+                            }}
+                            className="w-full font-bold text-xs text-forest-950 bg-white px-2 py-1 rounded-lg border border-sand-300 focus:outline-none focus:border-forest-600"
+                          />
                           <p className="text-[11px] font-semibold text-forest-800">{item.hindiName}</p>
-                          <p className="text-xs text-charcoal-600 mt-1 line-clamp-2">{item.desc}</p>
+                          <p className="text-xs text-charcoal-600 line-clamp-2">{item.desc}</p>
                         </div>
 
-                        <div className="pt-2 border-t border-sand-200 flex items-center justify-between">
+                        <div className="pt-2 border-t border-sand-200 flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-[10px] text-charcoal-400 block">Suggested Price:</span>
-                            <span className="text-base font-extrabold text-forest-900">₹{item.price}</span>
+                            <span className="text-[10px] text-charcoal-400 block">Selling Price (₹):</span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={item.price}
+                              onChange={(e) => {
+                                const price = Math.max(1, Number(e.target.value));
+                                const next = [...generatedBrand.products];
+                                next[idx] = { ...next[idx], price };
+                                setGeneratedBrand({ ...generatedBrand, products: next });
+                              }}
+                              className="w-20 text-sm font-extrabold text-forest-900 bg-white px-2 py-0.5 rounded-lg border border-sand-300"
+                            />
                           </div>
                           <div className="text-right">
                             <span className="text-[10px] text-charcoal-400 block">Est. Profit:</span>

@@ -50,6 +50,10 @@ export interface Store {
   isSHG?: boolean;
   shgGroupName?: string;
   language: Language;
+  ondcEnabled?: boolean;
+  distanceKm?: number;
+  preOrderEnabled?: boolean;
+  subscriptionPlans?: string[];
 }
 
 export interface CartItem {
@@ -64,6 +68,8 @@ export interface OrderItem {
   price: number;
 }
 
+export type OrderMode = 'Instant' | 'Pre-Order' | 'Weekly Subscription' | 'Monthly Tiffin';
+
 export interface Order {
   id: string;
   storeId: string;
@@ -76,6 +82,16 @@ export interface Order {
   status: 'Received' | 'Preparing' | 'Ready' | 'Delivered';
   createdAt: string;
   deliveryType: 'Pickup' | 'Home Delivery';
+  orderMode?: OrderMode;
+  scheduledSlot?: string;
+}
+
+export interface StoreReport {
+  id: string;
+  storeId: string;
+  reason: string;
+  details: string;
+  createdAt: string;
 }
 
 export interface Transaction {

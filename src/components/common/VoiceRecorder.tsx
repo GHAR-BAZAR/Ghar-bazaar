@@ -5,17 +5,30 @@ interface Props {
   onTranscriptChange: (text: string) => void;
   value: string;
   placeholder?: string;
+  speechLang?: string;
 }
 
 export const VoiceRecorder: React.FC<Props> = ({ 
   onTranscriptChange, 
   value, 
-  placeholder = "Describe your business, specialty items, prices, and secret recipes in Hindi or English..."
+  placeholder = "Describe your business, specialty items, prices, and secret recipes in Hindi or English...",
+  speechLang = 'hi-IN'
 }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [browserSupport, setBrowserSupport] = useState(true);
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+  const simIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const valueRef = useRef(value);
+  const callbackRef = useRef(onTranscriptChange);
+
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+
+  useEffect(() => {
+    callbackRef.current = onTranscriptChange;
+  }, [onTranscriptChange]);
 
   useEffect(() => {
     // Check SpeechRecognition support
@@ -24,15 +37,19 @@ export const VoiceRecorder: React.FC<Props> = ({
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = 'hi-IN'; // Default to Hindi-India with fallback
+      recognition.lang = speechLang;
 
       recognition.onresult = (event: any) => {
-        let currentTranscript = '';
+        let finalChunk = '';
         for (let i = event.resultIndex; i < event.results.length; ++i) {
-          currentTranscript += event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalChunk += event.results[i][0].transcript + ' ';
+          }
         }
-        if (currentTranscript.trim()) {
-          onTranscriptChange(value ? `${value} ${currentTranscript}` : currentTranscript);
+        const latest = finalChunk.trim() || event.results[event.results.length - 1]?.[0]?.transcript?.trim() || '';
+        if (latest) {
+          const base = valueRef.current.trim();
+          callbackRef.current(base ? `${base} ${latest}` : latest);
         }
       };
 
@@ -51,6 +68,9 @@ export const VoiceRecorder: React.FC<Props> = ({
     }
 
     return () => {
+      if (simIntervalRef.current) {
+        clearInterval(simIntervalRef.current);
+      }
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -59,7 +79,7 @@ export const VoiceRecorder: React.FC<Props> = ({
         }
       }
     };
-  }, [value, onTranscriptChange]);
+  }, [speechLang]);
 
   const toggleRecording = () => {
     if (!browserSupport) {
@@ -119,6 +139,10 @@ export const VoiceRecorder: React.FC<Props> = ({
     const selected = demoVoiceNotes.find(d => d.id === id);
     if (!selected) return;
 
+    if (simIntervalRef.current) {
+      clearInterval(simIntervalRef.current);
+    }
+
     setActivePreset(id);
     setIsRecording(true);
 
@@ -127,12 +151,12 @@ export const VoiceRecorder: React.FC<Props> = ({
     let currentIdx = 0;
     onTranscriptChange('');
 
-    const interval = setInterval(() => {
+    simIntervalRef.current = setInterval(() => {
       currentIdx += 6;
       if (currentIdx >= fullText.length) {
         onTranscriptChange(fullText);
         setIsRecording(false);
-        clearInterval(interval);
+        if (simIntervalRef.current) clearInterval(simIntervalRef.current);
       } else {
         onTranscriptChange(fullText.slice(0, currentIdx));
       }

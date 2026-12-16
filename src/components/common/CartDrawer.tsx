@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { X, ShoppingBag, Plus, Minus, Trash2, ArrowRight, MessageCircle, QrCode, CheckCircle2 } from 'lucide-react';
+import { X, ShoppingBag, Plus, Minus, ArrowRight, MessageCircle, QrCode, CheckCircle2, CalendarClock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Store } from '../../types';
+import { Store, OrderMode } from '../../types';
 import { QRCodeSVG } from 'qrcode.react';
 
 interface Props {
@@ -11,14 +11,19 @@ interface Props {
 }
 
 export const CartDrawer: React.FC<Props> = ({ store, isOpen, onClose }) => {
-  const { cart, updateCartQuantity, removeFromCart, clearCart, cartTotal, recordSale } = useApp();
+  const { cart, updateCartQuantity, clearCart, cartTotal, recordSale } = useApp();
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryType, setDeliveryType] = useState<'Pickup' | 'Home Delivery'>('Pickup');
+  const [orderMode, setOrderMode] = useState<OrderMode>('Instant');
+  const [scheduledSlot, setScheduledSlot] = useState('Tomorrow 8:00 AM – 10:00 AM');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [showUPIScreen, setShowUPIScreen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
 
   if (!isOpen) return null;
+
+  const scheduleSummary = orderMode === 'Instant' ? 'Instant Preparation' : `${orderMode} (${scheduledSlot})`;
 
   // Format WhatsApp message
   const handleWhatsAppOrder = () => {
@@ -37,7 +42,8 @@ export const CartDrawer: React.FC<Props> = ({ store, isOpen, onClose }) => {
 ${itemsSummary}
 -----------------------------
 *Total Amount:* ₹${cartTotal}
-*Order Type:* ${deliveryType}
+*Order Mode:* ${scheduleSummary}
+*Fulfillment:* ${deliveryType}${deliveryAddress ? ` (${deliveryAddress})` : ''}
 *Customer Name:* ${customerName || 'Customer'}
 *Customer Contact:* ${customerPhone || 'Not provided'}
 
@@ -46,13 +52,17 @@ _Please confirm acceptance and preparation time!_`;
     const encoded = encodeURIComponent(message);
     const waUrl = `https://wa.me/${cleanVendorPhone || '919811245890'}?text=${encoded}`;
 
-    // Record as pending order in context
+    // Record as active received order for THIS store
     recordSale({
+      storeId: store.id,
       amount: cartTotal,
       type: 'UPI',
       customerName: customerName || 'WhatsApp Customer',
       customerPhone: customerPhone,
-      note: `WhatsApp Order (${deliveryType})`,
+      note: `WhatsApp ${orderMode} (${deliveryType})`,
+      orderMode,
+      scheduledSlot: orderMode === 'Instant' ? undefined : scheduledSlot,
+      status: 'Received',
       items: cart.map(i => ({
         productId: i.product.id,
         name: i.product.name,
@@ -72,11 +82,15 @@ _Please confirm acceptance and preparation time!_`;
 
   const handleSimulateUPIPayment = () => {
     recordSale({
+      storeId: store.id,
       amount: cartTotal,
       type: 'UPI',
       customerName: customerName || 'Storefront Customer',
       customerPhone: customerPhone,
-      note: `Online Storefront Order (${deliveryType})`,
+      note: `Online ${orderMode} (${deliveryType})`,
+      orderMode,
+      scheduledSlot: orderMode === 'Instant' ? undefined : scheduledSlot,
+      status: 'Received',
       items: cart.map(i => ({
         productId: i.product.id,
         name: i.product.name,
@@ -216,8 +230,46 @@ _Please confirm acceptance and preparation time!_`;
                   ))}
                 </div>
 
+                {/* Order Mode: Instant / Pre-Order / Subscription */}
+                <div className="bg-forest-50/70 p-3.5 rounded-2xl border border-forest-200 space-y-2.5 mt-4">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-forest-900">
+                    <CalendarClock className="w-3.5 h-3.5 text-forest-700" />
+                    <span>Schedule / Tiffin Subscription</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                    {(['Instant', 'Pre-Order', 'Weekly Subscription', 'Monthly Tiffin'] as OrderMode[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setOrderMode(mode)}
+                        className={`py-1.5 px-2 rounded-lg font-semibold border text-center transition ${
+                          orderMode === mode
+                            ? 'bg-forest-800 text-white border-forest-800'
+                            : 'bg-white text-charcoal-700 border-sand-300'
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    ))}
+                  </div>
+
+                  {orderMode !== 'Instant' && (
+                    <select
+                      value={scheduledSlot}
+                      onChange={(e) => setScheduledSlot(e.target.value)}
+                      className="w-full text-xs p-2 bg-white rounded-lg border border-sand-300 font-medium text-forest-950 focus:outline-none focus:border-forest-600"
+                    >
+                      <option value="Today Evening 6:00 PM – 8:00 PM">Today Evening 6:00 PM – 8:00 PM</option>
+                      <option value="Tomorrow 8:00 AM – 10:00 AM">Tomorrow Morning 8:00 AM – 10:00 AM</option>
+                      <option value="Tomorrow Lunch 12:30 PM – 2:00 PM">Tomorrow Lunch 12:30 PM – 2:00 PM</option>
+                      <option value="Mon–Fri Daily Lunch Tiffin">Mon–Fri Daily Lunch Tiffin</option>
+                    </select>
+                  )}
+                </div>
+
                 {/* Customer Details Form */}
-                <div className="bg-sand-50 p-3.5 rounded-2xl border border-sand-200 space-y-3 mt-4">
+                <div className="bg-sand-50 p-3.5 rounded-2xl border border-sand-200 space-y-3 mt-3">
                   <h5 className="text-xs font-bold uppercase tracking-wider text-forest-900">
                     Your Contact & Delivery
                   </h5>
@@ -262,6 +314,15 @@ _Please confirm acceptance and preparation time!_`;
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       className="w-full text-xs p-2 bg-white rounded-lg border border-sand-300 focus:outline-none focus:border-forest-600"
                     />
+                    {deliveryType === 'Home Delivery' && (
+                      <input
+                        type="text"
+                        placeholder="Flat / Lane / Landmark for delivery"
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        className="w-full text-xs p-2 bg-white rounded-lg border border-sand-300 focus:outline-none focus:border-forest-600"
+                      />
+                    )}
                   </div>
                 </div>
               </>

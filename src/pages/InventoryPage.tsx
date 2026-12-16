@@ -11,8 +11,8 @@ import {
   ExternalLink,
   X,
   Sparkles,
-  Upload,
-  Filter
+  Filter,
+  Mic
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Product, ProductStatus } from '../types';
@@ -33,6 +33,8 @@ export const InventoryPage: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
+  const [voiceCommand, setVoiceCommand] = useState('');
+  const [isListeningCmd, setIsListeningCmd] = useState(false);
 
   // Form states
   const [formName, setFormName] = useState('');
@@ -133,6 +135,58 @@ export const InventoryPage: React.FC = () => {
     }
   };
 
+  const applyVoiceStockCommand = (rawText: string) => {
+    const cmd = rawText.trim().toLowerCase();
+    if (!cmd) return;
+
+    let targetStatus: ProductStatus = 'available';
+    if (cmd.includes('khatam') || cmd.includes('sold out') || cmd.includes('out of stock') || cmd.includes('band')) {
+      targetStatus = 'sold_out';
+    } else if (cmd.includes('kal') || cmd.includes('tomorrow')) {
+      targetStatus = 'tomorrow_only';
+    }
+
+    const matched = currentStoreProducts.find((p) => {
+      const tokens = p.name.toLowerCase().split(/\s+/).filter((t) => t.length > 2);
+      return tokens.some((tok) => cmd.includes(tok));
+    });
+
+    if (matched) {
+      updateProductStatus(matched.id, targetStatus);
+      setToastText(`Voice update: "${matched.name}" marked ${targetStatus.replace('_', ' ')}!`);
+      setVoiceCommand('');
+    } else {
+      setToastText('Could not match a dish name. Try mentioning e.g. "Rajma sold out" or "Halwa available".');
+    }
+    setTimeout(() => setToastText(null), 3500);
+  };
+
+  const handleVoiceMicCommand = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      const sample = currentStoreProducts[0]
+        ? `${currentStoreProducts[0].name.split(' ')[0]} khatam ho gaya`
+        : 'Dal sold out';
+      setVoiceCommand(sample);
+      applyVoiceStockCommand(sample);
+      return;
+    }
+
+    const rec = new SpeechRecognition();
+    rec.lang = 'hi-IN';
+    rec.interimResults = false;
+    setIsListeningCmd(true);
+    rec.onresult = (event: any) => {
+      const spoken = event.results?.[0]?.[0]?.transcript || '';
+      setVoiceCommand(spoken);
+      applyVoiceStockCommand(spoken);
+      setIsListeningCmd(false);
+    };
+    rec.onerror = () => setIsListeningCmd(false);
+    rec.onend = () => setIsListeningCmd(false);
+    rec.start();
+  };
+
   return (
     <div className="space-y-6">
       
@@ -175,6 +229,40 @@ export const InventoryPage: React.FC = () => {
           >
             <Plus className="w-4 h-4 text-gold-300" />
             <span>+ Add New Item</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Voice Stock Command Bar */}
+      <div className="bg-forest-50 p-4 rounded-2xl border border-forest-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <button
+          type="button"
+          onClick={handleVoiceMicCommand}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition ${
+            isListeningCmd
+              ? 'bg-red-600 text-white animate-pulse'
+              : 'bg-forest-800 hover:bg-forest-900 text-white'
+          }`}
+        >
+          <Mic className="w-3.5 h-3.5 text-gold-300" />
+          <span>{isListeningCmd ? 'Listening...' : 'Speak Stock Update'}</span>
+        </button>
+
+        <div className="flex-1 flex items-center gap-2">
+          <input
+            type="text"
+            value={voiceCommand}
+            onChange={(e) => setVoiceCommand(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && applyVoiceStockCommand(voiceCommand)}
+            placeholder='Try: "Gajar Halwa available" or "Dal Makhani khatam ho gaya"'
+            className="flex-1 px-3 py-2 bg-white rounded-xl border border-forest-200 text-xs focus:outline-none focus:border-forest-600"
+          />
+          <button
+            type="button"
+            onClick={() => applyVoiceStockCommand(voiceCommand)}
+            className="px-3 py-2 bg-gold-400 hover:bg-gold-500 text-forest-950 rounded-xl text-xs font-bold shrink-0"
+          >
+            Apply
           </button>
         </div>
       </div>

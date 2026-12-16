@@ -23,6 +23,7 @@ export const ExploreBusinessesPage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [maxDistanceKm, setMaxDistanceKm] = useState<number | 'all'>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [selectedPinStore, setSelectedPinStore] = useState<StoreType | null>(null);
 
@@ -31,25 +32,42 @@ export const ExploreBusinessesPage: React.FC = () => {
     'Street Food',
     'Home Kitchen',
     'Pickles & Spices',
-    'Handicrafts & Art'
+    'Handicrafts & Art',
+    'Bakery & Sweets',
+    'Traditional Clothing'
   ];
 
-  const filteredStores = stores.filter(s => {
-    const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.tagline.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.location.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || s.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
-
-  // Simulated map coordinates for realistic Indian locations
-  const simulatedCoordinates: Record<string, { x: number; y: number; district: string }> = {
-    'maa-ki-rasoi': { x: 62, y: 38, district: 'Indirapuram (Ghaziabad)' },
-    'sharma-ji-snacks': { x: 42, y: 32, district: 'Chandni Chowk (Old Delhi)' },
-    'ghar-ka-achaar': { x: 78, y: 55, district: 'Boring Road (Patna)' },
-    'sakhi-crafts': { x: 30, y: 48, district: 'Sanganer (Jaipur)' }
+  // Simulated distance & map coordinates for Indian neighborhood radius
+  const simulatedCoordinates: Record<string, { x: number; y: number; district: string; distanceKm: number }> = {
+    'maa-ki-rasoi': { x: 62, y: 38, district: 'Indirapuram (Ghaziabad)', distanceKm: 1.2 },
+    'sharma-ji-snacks': { x: 42, y: 32, district: 'Chandni Chowk (Old Delhi)', distanceKm: 2.6 },
+    'ghar-ka-achaar': { x: 78, y: 55, district: 'Boring Road (Patna)', distanceKm: 4.1 },
+    'sakhi-crafts': { x: 30, y: 48, district: 'Sanganer (Jaipur)', distanceKm: 2.4 }
   };
+
+  const getStoreGeo = (store: StoreType, idx: number) => {
+    if (simulatedCoordinates[store.id]) return simulatedCoordinates[store.id];
+    const hash = store.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    return {
+      x: 20 + ((hash + idx * 19) % 62),
+      y: 22 + ((hash * 3 + idx * 17) % 52),
+      district: store.city || store.location,
+      distanceKm: store.distanceKm ?? 1.5,
+    };
+  };
+
+  const filteredStores = stores.filter((s, idx) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = s.name.toLowerCase().includes(q) ||
+      s.tagline.toLowerCase().includes(q) ||
+      s.ownerName.toLowerCase().includes(q) ||
+      s.city.toLowerCase().includes(q) ||
+      s.location.toLowerCase().includes(q);
+    const matchesCategory = selectedCategory === 'All' || s.category === selectedCategory;
+    const dist = getStoreGeo(s, idx).distanceKm;
+    const matchesDist = maxDistanceKm === 'all' || dist <= maxDistanceKm;
+    return matchesSearch && matchesCategory && matchesDist;
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -116,21 +134,43 @@ export const ExploreBusinessesPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Categories Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {categories.map((cat, idx) => (
-            <button
-              key={idx}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-                selectedCategory === cat
-                  ? 'bg-forest-800 text-gold-300 shadow-sm'
-                  : 'bg-sand-50 text-charcoal-700 hover:bg-sand-100 border border-sand-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* Categories & Hyperlocal Radius Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {categories.map((cat, idx) => (
+              <button
+                key={idx}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                  selectedCategory === cat
+                    ? 'bg-forest-800 text-gold-300 shadow-sm'
+                    : 'bg-sand-50 text-charcoal-700 hover:bg-sand-100 border border-sand-200'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-semibold">
+            {[
+              { label: 'All Radius', value: 'all' as const },
+              { label: 'Within 2 km', value: 2 as const },
+              { label: 'Within 5 km', value: 5 as const },
+            ].map((opt) => (
+              <button
+                key={String(opt.value)}
+                onClick={() => setMaxDistanceKm(opt.value)}
+                className={`px-2.5 py-1 rounded-lg border transition ${
+                  maxDistanceKm === opt.value
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-sand-50 text-charcoal-700 border-sand-200 hover:bg-sand-100'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -167,8 +207,8 @@ export const ExploreBusinessesPage: React.FC = () => {
             </div>
 
             {/* Vendor Map Pins */}
-            {stores.map(store => {
-              const coords = simulatedCoordinates[store.id] || { x: 50, y: 40, district: store.city };
+            {filteredStores.map((store, idx) => {
+              const coords = getStoreGeo(store, idx);
               const isSelected = selectedPinStore?.id === store.id;
 
               return (
@@ -190,7 +230,7 @@ export const ExploreBusinessesPage: React.FC = () => {
                     />
                     <div className="text-left hidden sm:block">
                       <div className="font-bold text-[11px] truncate max-w-[110px]">{store.name}</div>
-                      <div className="text-[9px] opacity-75">{coords.district}</div>
+                      <div className="text-[9px] opacity-75">{coords.distanceKm} km • {coords.district}</div>
                     </div>
                   </div>
                 </div>

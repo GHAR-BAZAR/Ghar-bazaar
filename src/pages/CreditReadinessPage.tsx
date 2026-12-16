@@ -28,37 +28,28 @@ import { LoanScheme } from '../types';
 import { DisclaimerBanner } from '../components/common/DisclaimerBanner';
 
 export const CreditReadinessPage: React.FC = () => {
-  const { currentStore, transactions } = useApp();
+  const { currentStore, currentStoreTransactions, currentStoreReviews } = useApp();
 
   const [selectedScheme, setSelectedScheme] = useState<LoanScheme | null>(null);
   const [showEligibilityModal, setShowEligibilityModal] = useState(false);
-  const [eligibilityResult, setEligibilityResult] = useState<any | null>(null);
 
   // Consistency chart (30-day proof of business)
   const consistencyData = [
     { week: 'Week 1', sales: 9400, consistency: 95 },
     { week: 'Week 2', sales: 11200, consistency: 98 },
     { week: 'Week 3', sales: 13500, consistency: 100 },
-    { week: 'Week 4', sales: 15800, consistency: 100 },
+    { week: 'Week 4', sales: 15800 + currentStoreTransactions.reduce((s, t) => s + t.amount, 0), consistency: 100 },
   ];
 
-  const totalRecorded = transactions.reduce((acc, t) => acc + t.amount, 0);
+  const totalRecorded = currentStoreTransactions.reduce((acc, t) => acc + t.amount, 0);
+  const upiCount = currentStoreTransactions.filter(t => t.type === 'UPI').length;
+  const upiShare = currentStoreTransactions.length > 0
+    ? Math.round((upiCount / currentStoreTransactions.length) * 100)
+    : 75;
+  const computedScore = Math.min(890, 720 + currentStoreTransactions.length * 8 + currentStoreReviews.length * 6);
 
   const handleEvaluateEligibility = () => {
-    // Simulated calculation
-    setEligibilityResult({
-      score: 785,
-      tier: 'Tier 1 - High Eligibility',
-      recommendedScheme: 'PM SVANidhi (₹20,000 2nd Tranche)',
-      maxSanctionAmount: 50000,
-      interestRate: 'Subsidized 4.2% p.a.',
-      reasons: [
-        'Regular UPI daily transactions recorded over consecutive weeks',
-        'High customer satisfaction score (4.8+ stars)',
-        'Zero reported disputes or chargebacks',
-        'Local municipality address verifiable via QR orders'
-      ]
-    });
+    setSelectedScheme(null);
     setShowEligibilityModal(true);
   };
 
@@ -105,7 +96,7 @@ export const CreditReadinessPage: React.FC = () => {
             </span>
 
             <div className="flex items-baseline gap-2 mt-4">
-              <span className="text-5xl font-black text-gold-300">785</span>
+              <span className="text-5xl font-black text-gold-300">{computedScore}</span>
               <span className="text-xs text-sage-300 font-bold">/ 900</span>
             </div>
 
@@ -150,7 +141,7 @@ export const CreditReadinessPage: React.FC = () => {
             <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 space-y-1">
               <div className="flex items-center justify-between font-bold text-forest-950">
                 <span>Digital Payment Ratio</span>
-                <span className="text-emerald-700">82% UPI</span>
+                <span className="text-emerald-700">{upiShare}% UPI</span>
               </div>
               <p className="text-[11px] text-charcoal-500">
                 Majority of order receipts settled directly into linked UPI bank account.
@@ -294,33 +285,42 @@ export const CreditReadinessPage: React.FC = () => {
             </div>
 
             <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-emerald-900">Pre-Qualified Scheme:</span>
-                <span className="font-black text-emerald-800">PM SVANidhi Tranche-2</span>
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="font-bold text-emerald-900">
+                  {selectedScheme ? 'Selected Scheme:' : 'Pre-Qualified Scheme:'}
+                </span>
+                <span className="font-black text-emerald-800 text-right">
+                  {selectedScheme ? selectedScheme.title : 'PM SVANidhi Tranche-2'}
+                </span>
               </div>
               <div className="text-2xl font-black text-forest-950">
-                ₹50,000 Sanction Capacity
+                Up to ₹{(selectedScheme ? selectedScheme.maxAmount : 50000).toLocaleString('en-IN')} Sanction Capacity
               </div>
               <p className="text-xs text-charcoal-600">
-                Based on your logged turnover of <strong>₹{totalRecorded}</strong> and consistent transaction history.
+                {selectedScheme
+                  ? `${selectedScheme.subsidy} • Rate: ${selectedScheme.interestRate} • Suitable for: ${selectedScheme.suitableFor}`
+                  : `Based on your logged turnover of ₹${totalRecorded.toLocaleString('en-IN')} and health score ${computedScore}/900.`}
               </p>
             </div>
 
             <div className="space-y-2 text-xs">
-              <h5 className="font-bold text-charcoal-800">Positive Underwriting Highlights:</h5>
+              <h5 className="font-bold text-charcoal-800">
+                {selectedScheme ? 'Key Scheme Benefits & Eligibility:' : 'Positive Underwriting Highlights:'}
+              </h5>
               <div className="space-y-1 text-charcoal-600">
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Verified continuous operations for {currentStore.name}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Prompt digital payment behavior with zero customer chargebacks</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Eligible for 7% interest subsidy directly credited by MoHUA</span>
-                </div>
+                {(selectedScheme
+                  ? selectedScheme.features
+                  : [
+                      `Verified continuous operations for ${currentStore.name}`,
+                      `Digital UPI ratio of ${upiShare}% with zero customer chargebacks`,
+                      'Eligible for 7% interest subsidy directly credited by MoHUA'
+                    ]
+                ).map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
             </div>
 

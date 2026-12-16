@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { UserRole, Language } from '../../types';
+import { getUI } from '../../utils/i18n';
 
 export const Navbar: React.FC = () => {
   const { 
@@ -36,6 +37,7 @@ export const Navbar: React.FC = () => {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const ui = getUI(userLanguage);
 
   const isStorefront = location.pathname.startsWith('/store/');
   const isDashboardArea = [
@@ -46,7 +48,8 @@ export const Navbar: React.FC = () => {
     '/sales', 
     '/shg', 
     '/reviews', 
-    '/credit'
+    '/credit',
+    '/guidance'
   ].some(path => location.pathname.startsWith(path));
 
   const languages: { code: Language; label: string; native: string }[] = [
@@ -73,7 +76,7 @@ export const Navbar: React.FC = () => {
                   Ghar<span className="text-gold-500 font-semibold ml-1">Bazaar</span>
                 </span>
                 <span className="text-[10px] text-charcoal-500 font-medium tracking-wide">
-                  Speak Once, Ready to Sell
+                  {ui.tagline}
                 </span>
               </div>
             </Link>
@@ -82,7 +85,10 @@ export const Navbar: React.FC = () => {
             {isDashboardArea && (
               <div className="relative hidden md:block ml-4">
                 <button
-                  onClick={() => setStoreDropdownOpen(!storeDropdownOpen)}
+                  onClick={() => {
+                    setStoreDropdownOpen(!storeDropdownOpen);
+                    setLangDropdownOpen(false);
+                  }}
                   className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold bg-sand-100 hover:bg-sand-200 text-forest-900 rounded-xl border border-sand-300 transition"
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -137,7 +143,7 @@ export const Navbar: React.FC = () => {
                 location.pathname === '/' ? 'text-forest-800 font-semibold' : 'text-charcoal-600 hover:text-forest-800'
               }`}
             >
-              Home
+              {ui.navHome}
             </Link>
             <Link 
               to="/explore" 
@@ -146,13 +152,13 @@ export const Navbar: React.FC = () => {
               }`}
             >
               <Search className="w-3.5 h-3.5 text-gold-500" />
-              <span>Explore Businesses</span>
+              <span>{ui.navExplore}</span>
             </Link>
             <a 
               href="/#how-it-works" 
               className="text-sm font-medium text-charcoal-600 hover:text-forest-800 transition"
             >
-              How It Works
+              {ui.navHowItWorks}
             </a>
             <Link 
               to="/dashboard" 
@@ -160,7 +166,7 @@ export const Navbar: React.FC = () => {
                 isDashboardArea ? 'text-forest-800 font-bold' : 'text-charcoal-600 hover:text-forest-800'
               }`}
             >
-              <span>Vendor Dashboard</span>
+              <span>{ui.navDashboard}</span>
             </Link>
           </div>
 
@@ -170,7 +176,10 @@ export const Navbar: React.FC = () => {
             {/* Language Selector */}
             <div className="relative">
               <button
-                onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+                onClick={() => {
+                  setLangDropdownOpen(!langDropdownOpen);
+                  setStoreDropdownOpen(false);
+                }}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-sand-300 text-xs font-semibold text-charcoal-700 hover:bg-sand-100 transition"
                 title="Change Language"
               >
@@ -245,7 +254,7 @@ export const Navbar: React.FC = () => {
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs font-semibold shadow-md transition"
               >
                 <StoreIcon className="w-3.5 h-3.5 text-gold-300" />
-                <span>View Storefront</span>
+                <span>{ui.viewStorefront}</span>
               </Link>
             ) : (
               <Link
@@ -253,7 +262,7 @@ export const Navbar: React.FC = () => {
                 className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md transition group"
               >
                 <Sparkles className="w-3.5 h-3.5 text-gold-300 group-hover:rotate-12 transition-transform" />
-                <span>Create My Store</span>
+                <span>{ui.createStoreCta}</span>
               </Link>
             )}
 
@@ -369,6 +378,13 @@ export const Navbar: React.FC = () => {
               className="block py-2.5 text-charcoal-800 hover:text-forest-800"
             >
               SHG Collective Management
+            </Link>
+            <Link
+              to="/guidance"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
+            >
+              {ui.guidanceNav}
             </Link>
             <Link
               to="/auth"

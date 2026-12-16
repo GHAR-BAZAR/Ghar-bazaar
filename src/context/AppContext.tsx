@@ -11,7 +11,9 @@ import {
   Language, 
   CartItem, 
   ProductStatus,
-  OrderItem
+  OrderItem,
+  OrderMode,
+  StoreReport
 } from '../types';
 import { 
   INITIAL_STORES, 
@@ -31,9 +33,12 @@ interface AppContextType {
   products: Product[];
   currentStoreProducts: Product[];
   orders: Order[];
+  currentStoreOrders: Order[];
   transactions: Transaction[];
+  currentStoreTransactions: Transaction[];
   reviews: Review[];
   currentStoreReviews: Review[];
+  reports: StoreReport[];
   shgGroup: SHGGroup;
   shgMembers: SHGMember[];
   userRole: UserRole;
@@ -63,18 +68,32 @@ interface AppContextType {
   // Store Management
   createNewStore: (storeData: Partial<Store>, initialProducts: Array<Partial<Product>>) => string;
   updateStore: (id: string, updates: Partial<Store>) => void;
+  toggleStoreONDC: (id: string) => void;
 
   // Transactions & Orders
-  recordSale: (data: { amount: number; type: 'Cash' | 'UPI'; customerName: string; customerPhone?: string; note: string; items?: OrderItem[] }) => void;
+  recordSale: (data: {
+    storeId?: string;
+    amount: number;
+    type: 'Cash' | 'UPI';
+    customerName: string;
+    customerPhone?: string;
+    note: string;
+    items?: OrderItem[];
+    orderMode?: OrderMode;
+    scheduledSlot?: string;
+    status?: Order['status'];
+  }) => void;
   updateOrderStatus: (orderId: string, status: Order['status']) => void;
 
-  // Reviews
+  // Reviews & Moderation
   addReview: (review: Omit<Review, 'id' | 'date'>) => void;
   replyToReview: (reviewId: string, reply: string) => void;
+  addReport: (report: Omit<StoreReport, 'id' | 'createdAt'>) => void;
 
   // SHG actions
   updateMemberContribution: (memberId: string, countAdded: number) => void;
   recordSHGPayout: (memberId: string) => void;
+  addSHGMember: (member: Omit<SHGMember, 'id' | 'lastContribution' | 'payoutStatus'>) => void;
 
   // Reset to demo
   resetToDefaultData: () => void;
@@ -94,7 +113,8 @@ const STORAGE_KEYS = {
   USER_ROLE: 'gharbazaar_user_role_v1',
   LANGUAGE: 'gharbazaar_language_v1',
   AUTH: 'gharbazaar_auth_v1',
-  CART: 'gharbazaar_cart_v1'
+  CART: 'gharbazaar_cart_v1',
+  REPORTS: 'gharbazaar_reports_v1'
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -172,6 +192,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved ? JSON.parse(saved) : [];
   });
 
+  // Moderation Reports
+  const [reports, setReports] = useState<StoreReport[]>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.REPORTS);
+    return saved ? JSON.parse(saved) : [];
+  });
+
   // Persistence effects
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
@@ -221,10 +247,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
   }, [cart]);
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(reports));
+  }, [reports]);
+
   // Derived
   const currentStore = stores.find(s => s.id === currentStoreId) || stores[0];
   const currentStoreProducts = products.filter(p => p.storeId === currentStoreId);
   const currentStoreReviews = reviews.filter(r => r.storeId === currentStoreId);
+  const currentStoreOrders = orders.filter(o => o.storeId === currentStoreId);
+  const currentStoreTransactions = transactions.filter(t => t.storeId === currentStoreId);
 
   const cartTotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
@@ -333,6 +365,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       reviewCount: 1,
       establishedYear: new Date().getFullYear(),
       language: userLanguage,
+      ondcEnabled: true,
+      distanceKm: 1.4,
+      preOrderEnabled: true,
+      subscriptionPlans: ['Weekly Pack', 'Monthly Tiffin'],
     };
 
     const newCreatedProducts: Product[] = initialProducts.map((p, idx) => ({
@@ -376,18 +412,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStores(prev => prev.map(s => (s.id === id ? { ...s, ...updates } : s)));
   };
 
+  const toggleStoreONDC = (id: string) => {
+    setStores(prev =>
+      prev.map(s => (s.id === id ? { ...s, ondcEnabled: !s.ondcEnabled } : s))
+    );
+  };
+
   // Transactions & Orders
-  const recordSale = (data: { 
-    amount: number; 
-    type: 'Cash' | 'UPI'; 
-    customerName: string; 
-    customerPhone?: string; 
-    note: string; 
-    items?: OrderItem[] 
+  const recordSale = (data: {
+    storeId?: string;
+    amount: number;
+    type: 'Cash' | 'UPI';
+    customerName: string;
+    customerPhone?: string;
+    note: string;
+    items?: OrderItem[];
+    orderMode?: OrderMode;
+    scheduledSlot?: string;
+    status?: Order['status'];
   }) => {
+    const targetStoreId = data.storeId || currentStoreId;
     const newTxn: Transaction = {
       id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
-      storeId: currentStoreId,
+      storeId: targetStoreId,
       amount: data.amount,
       type: data.type,
       customerName: data.customerName || 'Walk-in Customer',
@@ -401,16 +448,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (data.items && data.items.length > 0) {
       const newOrder: Order = {
         id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
-        storeId: currentStoreId,
+        storeId: targetStoreId,
         customerName: data.customerName || 'Walk-in Customer',
         customerPhone: data.customerPhone || '',
         items: data.items,
         totalAmount: data.amount,
         paymentMethod: data.type,
         paymentStatus: 'Paid',
-        status: 'Delivered',
+        status: data.status || 'Received',
         createdAt: 'Just now',
-        deliveryType: 'Pickup'
+        deliveryType: 'Pickup',
+        orderMode: data.orderMode || 'Instant',
+        scheduledSlot: data.scheduledSlot,
       };
       setOrders(prev => [newOrder, ...prev]);
     }
@@ -420,18 +469,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setOrders(prev => prev.map(o => (o.id === orderId ? { ...o, status } : o)));
   };
 
-  // Reviews
+  // Reviews & Moderation
   const addReview = (reviewData: Omit<Review, 'id' | 'date'>) => {
     const newRev: Review = {
       ...reviewData,
       id: `rev-${Date.now()}`,
       date: 'Today'
     };
-    setReviews(prev => [newRev, ...prev]);
+    setReviews(prev => {
+      const next = [newRev, ...prev];
+      const storeRevs = next.filter(r => r.storeId === reviewData.storeId);
+      const avg = storeRevs.reduce((s, r) => s + r.rating, 0) / Math.max(1, storeRevs.length);
+      setStores(sPrev =>
+        sPrev.map(st =>
+          st.id === reviewData.storeId
+            ? { ...st, rating: Number(avg.toFixed(1)), reviewCount: st.reviewCount + 1 }
+            : st
+        )
+      );
+      return next;
+    });
   };
 
   const replyToReview = (reviewId: string, reply: string) => {
     setReviews(prev => prev.map(r => (r.id === reviewId ? { ...r, vendorReply: reply } : r)));
+  };
+
+  const addReport = (reportData: Omit<StoreReport, 'id' | 'createdAt'>) => {
+    const newReport: StoreReport = {
+      ...reportData,
+      id: `rep-${Date.now()}`,
+      createdAt: 'Just now',
+    };
+    setReports(prev => [newReport, ...prev]);
   };
 
   // SHG actions
@@ -463,6 +533,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+  const addSHGMember = (memberData: Omit<SHGMember, 'id' | 'lastContribution' | 'payoutStatus'>) => {
+    const newMember: SHGMember = {
+      ...memberData,
+      id: `shg-m-${Date.now()}`,
+      lastContribution: 'Joined today',
+      payoutStatus: memberData.totalEarningsShare > 0 ? 'Pending' : 'Paid',
+    };
+    setShgMembers(prev => [newMember, ...prev]);
+    setShgGroup(prev => ({ ...prev, totalMembers: prev.totalMembers + 1 }));
+  };
+
   const resetToDefaultData = () => {
     setStores(INITIAL_STORES);
     setCurrentStoreIdState('maa-ki-rasoi');
@@ -470,10 +551,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setOrders(INITIAL_ORDERS);
     setTransactions(INITIAL_TRANSACTIONS);
     setReviews(INITIAL_REVIEWS);
+    setReports([]);
     setShgGroup(INITIAL_SHG_GROUP);
     setShgMembers(INITIAL_SHG_MEMBERS);
     setCart([]);
-    localStorage.clear();
+    Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
   };
 
   return (
@@ -486,9 +568,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         products,
         currentStoreProducts,
         orders,
+        currentStoreOrders,
         transactions,
+        currentStoreTransactions,
         reviews,
         currentStoreReviews,
+        reports,
         shgGroup,
         shgMembers,
         userRole,
@@ -512,12 +597,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateProductStatus,
         createNewStore,
         updateStore,
+        toggleStoreONDC,
         recordSale,
         updateOrderStatus,
         addReview,
         replyToReview,
+        addReport,
         updateMemberContribution,
         recordSHGPayout,
+        addSHGMember,
         resetToDefaultData
       }}
     >

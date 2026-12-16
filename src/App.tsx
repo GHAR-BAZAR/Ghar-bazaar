@@ -18,6 +18,7 @@ import { SHGManagementPage } from './pages/SHGManagementPage';
 import { ExploreBusinessesPage } from './pages/ExploreBusinessesPage';
 import { ReviewsRatingsPage } from './pages/ReviewsRatingsPage';
 import { CreditReadinessPage } from './pages/CreditReadinessPage';
+import { BusinessGuidancePage } from './pages/BusinessGuidancePage';
 
 export function App() {
   return (
@@ -45,6 +46,7 @@ export function App() {
               <Route path="/shg" element={<DashboardLayout><SHGManagementPage /></DashboardLayout>} />
               <Route path="/reviews" element={<DashboardLayout><ReviewsRatingsPage /></DashboardLayout>} />
               <Route path="/credit" element={<DashboardLayout><CreditReadinessPage /></DashboardLayout>} />
+              <Route path="/guidance" element={<DashboardLayout><BusinessGuidancePage /></DashboardLayout>} />
 
               {/* Catch-all redirect */}
               <Route path="*" element={<Navigate to="/" replace />} />
