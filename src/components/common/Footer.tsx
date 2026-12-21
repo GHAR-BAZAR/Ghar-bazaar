@@ -4,18 +4,18 @@ import { Store, ShieldCheck, Heart, Sparkles, Phone, ArrowUpRight } from 'lucide
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-forest-950 text-sand-200 border-t border-forest-900 pt-16 pb-12 mt-20">
+    <footer className="bg-forest-800 text-sand-200 border-t border-white/10 pt-16 pb-12 mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-forest-900">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-white/10">
           
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-forest-800 flex items-center justify-center text-gold-300 font-extrabold shadow">
+              <div className="w-9 h-9 rounded-xl bg-forest-700 flex items-center justify-center text-gold-300 font-extrabold shadow">
                 <Store className="w-5 h-5 text-gold-300" />
               </div>
-              <span className="font-display font-black text-xl tracking-tight text-white">
-                Ghar<span className="text-gold-400 font-semibold ml-1">Bazaar</span>
+              <span className="font-editorial font-bold text-xl tracking-tight text-sand-100">
+                GHAR <span className="text-terracotta-400 font-bold">BAZAAR</span>
               </span>
             </div>
             

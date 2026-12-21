@@ -14,14 +14,14 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #F8F8F3;
+    background: #FAF4EA;
   }
   ::-webkit-scrollbar-thumb {
-    background: #bbddcb;
+    background: #d899a8;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #8ec5ac;
+    background: #36151E;
   }
 }
 
@@ -63,7 +63,7 @@
 }
 
 .ai-shimmer {
-  background: linear-gradient(90deg, rgba(23,75,56,0.04) 25%, rgba(230,184,92,0.15) 50%, rgba(23,75,56,0.04) 75%);
+  background: linear-gradient(90deg, rgba(54,21,30,0.05) 25%, rgba(242,177,56,0.22) 50%, rgba(54,21,30,0.05) 75%);
   background-size: 200% 100%;
   animation: shimmer 2s infinite;
 }

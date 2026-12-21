@@ -4,8 +4,8 @@
   "description": "Speak once, get a ready-to-sell digital storefront for street vendors, home kitchens, and women SHG artisans.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8F8F3",
-  "theme_color": "#174B38",
+  "background_color": "#FAF4EA",
+  "theme_color": "#36151E",
   "orientation": "portrait-primary",
   "icons": [
     {

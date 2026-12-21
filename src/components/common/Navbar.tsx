@@ -61,19 +61,19 @@ export const Navbar: React.FC = () => {
   ];
 
   return (
-    <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-sand-200">
+    <nav className="sticky top-0 z-40 bg-sand-100/95 backdrop-blur-md border-b border-forest-800/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20">
           
           {/* Logo */}
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bg-forest-800 flex items-center justify-center text-gold-300 font-extrabold shadow-md group-hover:scale-105 transition-transform">
+              <div className="w-10 h-10 rounded-xl bg-forest-800 flex items-center justify-center text-gold-300 font-extrabold shadow-sm group-hover:scale-105 transition-transform">
                 <StoreIcon className="w-5 h-5 text-gold-300" />
               </div>
               <div className="flex flex-col">
-                <span className="font-display font-black text-xl tracking-tight text-forest-900 leading-none">
-                  Ghar<span className="text-gold-500 font-semibold ml-1">Bazaar</span>
+                <span className="font-editorial font-bold text-xl tracking-tight text-forest-800 leading-none">
+                  GHAR <span className="text-terracotta-500 font-bold">BAZAAR</span>
                 </span>
                 <span className="text-[10px] text-charcoal-500 font-medium tracking-wide">
                   {ui.tagline}
@@ -210,14 +210,14 @@ export const Navbar: React.FC = () => {
             </div>
 
             {/* Persona Switcher Pill */}
-            <div className="hidden sm:flex items-center p-1 bg-sand-200 rounded-xl text-xs font-medium text-charcoal-600">
+            <div className="hidden sm:flex items-center p-1 bg-sand-200 rounded-full text-xs font-medium text-charcoal-600 border border-forest-800/10">
               <button
                 onClick={() => {
                   setUserRole('vendor');
                   if (location.pathname === '/') navigate('/dashboard');
                 }}
-                className={`px-2.5 py-1 rounded-lg transition ${
-                  userRole === 'vendor' ? 'bg-forest-800 text-white font-semibold shadow-sm' : 'hover:text-charcoal-900'
+                className={`px-3 py-1 rounded-full transition ${
+                  userRole === 'vendor' ? 'bg-forest-800 text-sand-100 font-semibold shadow-sm' : 'hover:text-forest-800'
                 }`}
               >
                 Vendor
@@ -227,8 +227,8 @@ export const Navbar: React.FC = () => {
                   setUserRole('customer');
                   if (isDashboardArea) navigate(`/store/${currentStoreId}`);
                 }}
-                className={`px-2.5 py-1 rounded-lg transition ${
-                  userRole === 'customer' ? 'bg-forest-800 text-white font-semibold shadow-sm' : 'hover:text-charcoal-900'
+                className={`px-3 py-1 rounded-full transition ${
+                  userRole === 'customer' ? 'bg-forest-800 text-sand-100 font-semibold shadow-sm' : 'hover:text-forest-800'
                 }`}
               >
                 Customer
@@ -238,8 +238,8 @@ export const Navbar: React.FC = () => {
                   setUserRole('shg_member');
                   navigate('/shg');
                 }}
-                className={`px-2.5 py-1 rounded-lg transition ${
-                  userRole === 'shg_member' ? 'bg-forest-800 text-white font-semibold shadow-sm' : 'hover:text-charcoal-900'
+                className={`px-3 py-1 rounded-full transition ${
+                  userRole === 'shg_member' ? 'bg-forest-800 text-sand-100 font-semibold shadow-sm' : 'hover:text-forest-800'
                 }`}
               >
                 SHG
@@ -251,7 +251,7 @@ export const Navbar: React.FC = () => {
               <Link
                 to={`/store/${currentStoreId}`}
                 target="_blank"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs font-semibold shadow-md transition"
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 bg-forest-800 hover:bg-forest-900 text-sand-100 rounded-full text-xs font-semibold shadow-soft transition"
               >
                 <StoreIcon className="w-3.5 h-3.5 text-gold-300" />
                 <span>{ui.viewStorefront}</span>
@@ -259,9 +259,9 @@ export const Navbar: React.FC = () => {
             ) : (
               <Link
                 to="/generator"
-                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md transition group"
+                className="hidden sm:inline-flex items-center gap-1.5 px-5 py-2 bg-forest-800 hover:bg-terracotta-500 text-sand-100 rounded-xl text-xs sm:text-sm font-semibold shadow-soft transition group"
               >
-                <Sparkles className="w-3.5 h-3.5 text-gold-300 group-hover:rotate-12 transition-transform" />
+                <Sparkles className="w-3.5 h-3.5 text-gold-200 group-hover:rotate-12 transition-transform" />
                 <span>{ui.createStoreCta}</span>
               </Link>
             )}
