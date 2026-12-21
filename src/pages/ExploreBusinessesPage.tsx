@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { 
   Search, 
   MapPin, 
@@ -20,12 +20,19 @@ import { DisclaimerBanner } from '../components/common/DisclaimerBanner';
 
 export const ExploreBusinessesPage: React.FC = () => {
   const { stores } = useApp();
+  const [searchParams] = useSearchParams();
+  const initialCat = searchParams.get('category') || 'All';
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCat);
   const [maxDistanceKm, setMaxDistanceKm] = useState<number | 'all'>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [selectedPinStore, setSelectedPinStore] = useState<StoreType | null>(null);
+
+  useEffect(() => {
+    const paramCat = searchParams.get('category');
+    if (paramCat) setSelectedCategory(paramCat);
+  }, [searchParams]);
 
   const categories = [
     'All',
@@ -42,7 +49,9 @@ export const ExploreBusinessesPage: React.FC = () => {
     'maa-ki-rasoi': { x: 62, y: 38, district: 'Indirapuram (Ghaziabad)', distanceKm: 1.2 },
     'sharma-ji-snacks': { x: 42, y: 32, district: 'Chandni Chowk (Old Delhi)', distanceKm: 2.6 },
     'ghar-ka-achaar': { x: 78, y: 55, district: 'Boring Road (Patna)', distanceKm: 4.1 },
-    'sakhi-crafts': { x: 30, y: 48, district: 'Sanganer (Jaipur)', distanceKm: 2.4 }
+    'sakhi-crafts': { x: 30, y: 48, district: 'Sanganer (Jaipur)', distanceKm: 2.4 },
+    'kumbhar-studio': { x: 24, y: 34, district: 'Hope Circus (Alwar)', distanceKm: 3.1 },
+    'brijwasi-mithai': { x: 56, y: 66, district: 'Dampier Nagar (Mathura)', distanceKm: 1.8 }
   };
 
   const getStoreGeo = (store: StoreType, idx: number) => {
@@ -92,7 +101,7 @@ export const ExploreBusinessesPage: React.FC = () => {
       />
 
       {/* Search & Category Filter Bar */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-sand-200 shadow-soft space-y-4">
+      <div className="bg-[#FFFCF6]/92 backdrop-blur-sm rounded-3xl p-4 sm:p-5 border border-sand-300 shadow-soft space-y-4">
         
         <div className="flex flex-col sm:flex-row items-center gap-3">
           {/* Search Bar */}
@@ -277,15 +286,16 @@ export const ExploreBusinessesPage: React.FC = () => {
           {filteredStores.map(store => (
             <div 
               key={store.id}
-              className="bg-white rounded-3xl border border-sand-200 shadow-soft overflow-hidden hover:shadow-premium transition flex flex-col justify-between group"
+              className="bg-[#FFFCF6]/95 backdrop-blur-sm rounded-3xl border border-sand-300 shadow-soft overflow-hidden hover:shadow-premium transition flex flex-col justify-between group"
             >
               <div>
                 {/* Banner & Logo */}
-                <div className="relative h-40 w-full overflow-hidden bg-forest-950">
+                <div className="relative h-48 w-full overflow-hidden bg-sand-200">
                   <img 
                     src={store.bannerUrl} 
-                    alt={store.name} 
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-90" 
+                    alt={store.name}
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/sweets.jpg'; }}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-100" 
                   />
                   <div className="absolute top-3 left-3">
                     <span className="px-2.5 py-1 bg-forest-900/90 text-white text-[10px] font-bold rounded-lg backdrop-blur-xs">

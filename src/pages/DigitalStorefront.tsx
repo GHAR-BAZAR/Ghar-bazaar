@@ -113,7 +113,7 @@ export const DigitalStorefront: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-sand-100 pb-24">
+    <div className="min-h-screen khadi-blur-bg pb-24">
       
       {/* Toast Notification */}
       {toastText && (
@@ -148,18 +148,19 @@ export const DigitalStorefront: React.FC = () => {
       </div>
 
       {/* Store Banner Hero */}
-      <div className="relative h-48 sm:h-64 lg:h-72 w-full overflow-hidden bg-forest-950">
+      <div className="relative h-52 sm:h-68 lg:h-76 w-full overflow-hidden bg-forest-950">
         <img 
           src={store.bannerUrl} 
-          alt={store.name} 
-          className="w-full h-full object-cover opacity-85" 
+          alt={store.name}
+          onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/sweets.jpg'; }}
+          className="w-full h-full object-cover opacity-100" 
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
       </div>
 
       {/* Store Header Info Card */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-20 relative z-10">
-        <div className="bg-white rounded-3xl p-5 sm:p-7 border border-sand-200 shadow-premium">
+        <div className="bg-[#FFFCF6]/95 backdrop-blur-sm rounded-3xl p-5 sm:p-7 border border-sand-300 shadow-premium">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5">
             
             <div className="flex items-start gap-4">
@@ -267,7 +268,7 @@ export const DigitalStorefront: React.FC = () => {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
         
         {/* Search & Category Filter Bar */}
-        <div className="bg-white rounded-2xl p-3 sm:p-4 border border-sand-200 shadow-soft space-y-3">
+        <div className="bg-[#FFFCF6]/95 backdrop-blur-sm rounded-2xl p-3 sm:p-4 border border-sand-300 shadow-soft space-y-3">
           <div className="flex flex-col sm:flex-row items-center gap-3">
             
             {/* Search Input */}
@@ -340,15 +341,16 @@ export const DigitalStorefront: React.FC = () => {
                 return (
                   <div 
                     key={product.id}
-                    className="bg-white rounded-3xl border border-sand-200 shadow-soft overflow-hidden flex flex-col justify-between hover:shadow-premium transition group"
+                    className="bg-[#FFFCF6]/95 backdrop-blur-sm rounded-3xl border border-sand-300 shadow-soft overflow-hidden flex flex-col justify-between hover:shadow-premium transition group"
                   >
                     <div>
                       {/* Product Image */}
                       <div className="relative h-44 w-full bg-sand-200 overflow-hidden">
                         <img 
                           src={product.imageUrl} 
-                          alt={product.name} 
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
+                          alt={product.name}
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/sweets.jpg'; }}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-100" 
                         />
                         
                         {/* Veg/Non-veg indicator */}

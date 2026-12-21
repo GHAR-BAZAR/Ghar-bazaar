@@ -8,70 +8,70 @@ export default {
     extend: {
       colors: {
         forest: {
-          50: '#fbf3f5',
-          100: '#f5e2e6',
-          200: '#eac4cd',
-          300: '#d899a8',
-          400: '#bd657b',
-          500: '#9e3e57',
-          600: '#7f2a41',
-          700: '#5b1e2f',
-          800: '#36151E', // Deep Roasted Plum-Burgundy (Primary)
-          900: '#260E15',
-          950: '#18070C',
+          50: '#FAF3E3',
+          100: '#EFE2C8',
+          200: '#E5CFA8',
+          300: '#D4B486',
+          400: '#A07058',
+          500: '#7D4F3B',
+          600: '#5C3729',
+          700: '#42251B',
+          800: '#2E1A14', // Tamarind Espresso (Desi Heritage Primary)
+          900: '#22120E',
+          950: '#160B08',
         },
         terracotta: {
-          50: '#fdf4ed',
-          100: '#fae5d3',
-          200: '#f4c7a5',
-          300: '#eda36d',
-          400: '#e48341',
-          500: '#E0662E', // Burnt Marigold / Coral CTA Accent
-          600: '#C85522',
-          700: '#9B4214',
-          800: '#7C3515',
+          50: '#fdf2ee',
+          100: '#fae0d6',
+          200: '#f3beac',
+          300: '#e89376',
+          400: '#d76947',
+          500: '#B84A2D', // Baked Sindoor Terracotta (Primary Accent)
+          600: '#9B3B21',
+          700: '#7D2F1A',
+          800: '#632615',
         },
         sage: {
           50: '#f2f8f5',
           100: '#e0efe7',
-          200: '#c3dfd0',
-          300: '#96c5ad',
+          200: '#e2dac9',
+          300: '#c7b89e',
           400: '#5fa382',
-          500: '#2D6A4F', // Forest-Sage Verified Accent
+          500: '#2D6A4F', // Mehndi Verified Accent
           600: '#245640',
           700: '#1D4534',
           800: '#17372A',
           900: '#122B21',
         },
         sand: {
-          50: '#FFFFFF',
-          100: '#FAF4EA', // Warm Sandalwood Ivory (Canvas)
-          200: '#F1E6D6',
-          300: '#E2D0B9',
-          400: '#CBB295',
-          500: '#B09271',
+          50: '#FFFCF6',
+          100: '#FAF3E3', // Warm Handloom Khadi Cream
+          200: '#EFE2C8', // Sandalwood Beige
+          300: '#D4B486', // Carved Sandstone Border
+          400: '#C49F6E',
+          500: '#9F7A4D',
         },
         gold: {
           50: '#fefaf0',
           100: '#fdf2d4',
           200: '#fbe2a6',
-          300: '#F2B138', // Warm Saffron Gold
-          400: '#E29B1E',
-          500: '#C57F11',
-          600: '#9C5E0B',
+          300: '#E09F3E', // Haldi Mustard & Antique Brass
+          400: '#C98A2B',
+          500: '#A96E18',
+          600: '#84520D',
         },
         charcoal: {
-          DEFAULT: '#2B1118',
-          50: '#f8f5f6',
-          100: '#eee7e9',
-          200: '#dacecf',
-          300: '#bdabaf',
-          400: '#967d83',
-          500: '#745960',
-          600: '#5c4249',
-          700: '#493138',
-          800: '#36151E',
-          900: '#220B12',
+          DEFAULT: '#2E1A14',
+          50: '#FAF3E3',
+          100: '#EFE2C8',
+          200: '#E2CFB0',
+          300: '#C9B190',
+          400: '#9E7D6A',
+          500: '#7B5A49',
+          600: '#5A3A2E',
+          700: '#452A20',
+          800: '#2E1A14',
+          900: '#1E100C',
         }
       },
       fontFamily: {

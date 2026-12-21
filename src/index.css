@@ -14,15 +14,38 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #FAF4EA;
+    background: #FAF3E3;
   }
   ::-webkit-scrollbar-thumb {
-    background: #d899a8;
+    background: #D4B486;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #36151E;
+    background: #B84A2D;
   }
+}
+
+/* Desi Jharokha, Ajrakh & Soft-Blurred Khadi Aesthetics */
+.ajrakh-border {
+  background-color: #B84A2D;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='20' viewBox='0 0 24 20'%3E%3Cpolygon points='12,3 18,10 12,17 6,10' fill='none' stroke='%23FAF3E3' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='10' r='2' fill='%23E09F3E'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+.ajrakh-haldi {
+  background-color: #E09F3E;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14' viewBox='0 0 24 14'%3E%3Cpolygon points='12,2 16,7 12,12 8,7' fill='none' stroke='%232E1A14' stroke-width='1.1'/%3E%3Ccircle cx='12' cy='7' r='1.6' fill='%23B84A2D'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+.khadi-blur-bg {
+  background-color: #FAF3E3;
+  background-image: linear-gradient(180deg, rgba(250, 243, 227, 0.35), rgba(250, 243, 227, 0.25)), url('/images/khadi-texture-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
 }
 
 /* Audio wave animation */

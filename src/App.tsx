@@ -24,7 +24,7 @@ export function App() {
   return (
     <AppProvider>
       <BrowserRouter>
-        <div className="min-h-screen flex flex-col bg-sand-100 text-charcoal">
+        <div className="min-h-screen flex flex-col khadi-blur-bg text-charcoal">
           <Navbar />
           
           <div className="flex-1">

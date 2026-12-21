@@ -4,8 +4,9 @@ import { Store, ShieldCheck, Heart, Sparkles, Phone, ArrowUpRight } from 'lucide
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-forest-800 text-sand-200 border-t border-white/10 pt-16 pb-12 mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <footer className="bg-forest-800 text-sand-200 mt-16">
+      <div className="ajrakh-border h-3.5 w-full" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-white/10">
           
           {/* Brand Info */}
@@ -19,8 +20,8 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             
-            <p className="text-xs sm:text-sm text-sage-200/80 leading-relaxed max-w-sm">
-              Empowering India's thela vendors, home kitchens, women artisans, and Self-Help Groups (SHGs) with voice-first digital storefronts, instant QR ordering, fair pricing, and credit-readiness.
+            <p className="text-xs sm:text-sm text-sand-200/80 leading-relaxed max-w-sm">
+              Empowering India&apos;s handloom weavers, clay potters, pickle makers, home kitchens, street stalls, bakers, and Self-Help Groups (SHGs) across all 6 categories.
             </p>
 
             <div className="pt-2 flex flex-wrap gap-2 text-[11px] font-semibold">

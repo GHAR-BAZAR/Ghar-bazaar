@@ -19,50 +19,107 @@ import { useApp } from '../context/AppContext';
 import { getUI } from '../utils/i18n';
 
 export const LandingPage: React.FC = () => {
-  const { currentStore, userLanguage } = useApp();
+  const { userLanguage } = useApp();
   const ui = getUI(userLanguage);
 
-  return (
-    <div className="space-y-20 pb-16 bg-sand-100">
+  const allCategories = [
+    {
+      name: 'Traditional Clothing',
+      subtitle: 'Handloom Sarees & Stoles',
+      img: '/images/clothing.jpg',
+      fallback: '/images/clothing-arch.jpg',
+    },
+    {
+      name: 'Handicrafts & Art',
+      subtitle: 'Clay Pottery & Decor',
+      img: '/images/pottery.jpg',
+      fallback: '/images/pottery.jpg',
+    },
+    {
+      name: 'Pickles & Spices',
+      subtitle: 'Sun-Dried Masalas & Achar',
+      img: '/images/spices.jpg',
+      fallback: '/images/spices.jpg',
+    },
+    {
+      name: 'Home Kitchen',
+      subtitle: 'Fresh Daily Thalis',
+      img: '/images/kitchen.jpg',
+      fallback: '/images/kitchen.jpg',
+    },
+    {
+      name: 'Street Food',
+      subtitle: 'Chaat, Samosa & Chai',
+      img: '/images/street.jpg',
+      fallback: '/images/street.jpg',
+    },
+    {
+      name: 'Bakery & Sweets',
+      subtitle: 'Desi Ghee Mithai & Bakes',
+      img: 'https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?w=1200&auto=format&fit=crop&q=85',
+      fallback: '/images/sweets.jpg',
+    },
+  ];
 
-      {/* 1. HERO SECTION — Wallpaper 3 Kitchen Documentary Backdrop + Exact Original Elements */}
-      <section
-        className="relative overflow-hidden bg-[#260E15] text-sand-100 pt-10 sm:pt-16 lg:pt-20 pb-16 sm:pb-20"
-        style={{
-          backgroundImage: "url('/hero-kitchen-wallpaper.jpg')",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }}
-      >
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+  return (
+    <div className="space-y-20 pb-16">
+
+      {/* 1. HERO SECTION — Jharokha Courtyard & Mandala + All 6 Home-Business Categories */}
+      <section className="relative overflow-hidden bg-sand-100 border-b border-sand-300">
+        {/* Jharokha Architectural Colonnade + Subtle Concentric Terracotta Mandala */}
+        <div className="absolute inset-0 pointer-events-none opacity-65">
+          <svg
+            viewBox="0 0 1440 540"
+            className="w-full h-full object-cover"
+            preserveAspectRatio="none"
+          >
+            <g fill="#EFE2C8" stroke="#D4B486" strokeWidth="1.2">
+              <path d="M40 540 V210 Q140 60 240 210 V540 Z" />
+              <path d="M270 540 V210 Q370 60 470 210 V540 Z" />
+              <path d="M500 540 V210 Q600 60 700 210 V540 Z" />
+              <path d="M730 540 V210 Q830 60 930 210 V540 Z" />
+              <path d="M960 540 V210 Q1060 60 1160 210 V540 Z" />
+              <path d="M1190 540 V210 Q1290 60 1390 210 V540 Z" />
+            </g>
+            <g transform="translate(310,275)" fill="none" stroke="#B84A2D" strokeOpacity="0.16" strokeWidth="1.5">
+              <circle r="215" />
+              <circle r="170" />
+              <circle r="125" />
+              <circle r="80" />
+              <polygon points="0,-195 45,-45 195,0 45,45 0,195 -45,45 -195,0 -45,-45" />
+            </g>
+          </svg>
+        </div>
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
 
             {/* Left Content — Original Copy, CTAs & Trust Indicators */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-forest-900/75 border border-gold-300/40 text-gold-300 text-xs sm:text-sm font-semibold">
-                <Sparkles className="w-4 h-4 text-gold-300" />
+            <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-terracotta-500 text-sand-100 text-xs font-bold tracking-wide shadow-sm">
+                <Sparkles className="w-4 h-4 text-gold-200" />
                 <span>{ui.heroBadge}</span>
               </div>
 
-              <h1 className="font-editorial font-bold text-4xl sm:text-5xl lg:text-6xl text-sand-100 tracking-tight leading-[1.08]">
+              <h1 className="font-editorial font-bold text-4xl sm:text-5xl lg:text-6xl text-forest-800 tracking-tight leading-[1.08]">
                 {ui.heroTitleStart} <br className="hidden sm:inline" />
                 <span className="text-terracotta-500">
                   {ui.heroTitleHighlight}
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-sand-200/90 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
+              <p className="text-base sm:text-lg text-charcoal-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
                 {ui.heroSub}
-                <span className="font-semibold text-gold-300 ml-1">
+                <span className="font-semibold text-forest-800 ml-1.5">
                   &ldquo;{ui.tagline}&rdquo;
                 </span>
               </p>
 
               {/* CTAs */}
-              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
+              <div className="pt-1 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
                 <Link
                   to="/generator"
-                  className="w-full sm:w-auto px-7 py-4 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-glow transition-all transform hover:-translate-y-0.5 group"
+                  className="w-full sm:w-auto px-7 py-4 bg-terracotta-500 hover:bg-terracotta-600 text-sand-100 rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-glow transition-all transform hover:-translate-y-0.5 group"
                 >
                   <Sparkles className="w-5 h-5 text-gold-200 group-hover:rotate-12 transition-transform" />
                   <span>{ui.heroCtaPrimary}</span>
@@ -71,112 +128,107 @@ export const LandingPage: React.FC = () => {
 
                 <Link
                   to="/explore"
-                  className="w-full sm:w-auto px-6 py-4 bg-sand-100 hover:bg-sand-200 text-forest-800 border border-sand-300 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition shadow-soft"
+                  className="w-full sm:w-auto px-6 py-4 bg-[#FFFCF6] hover:bg-sand-200 text-forest-800 border-2 border-forest-800 rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition shadow-soft"
                 >
-                  <Store className="w-5 h-5 text-forest-800" />
+                  <Store className="w-5 h-5 text-terracotta-500" />
                   <span>{ui.heroCtaSecondary}</span>
                 </Link>
               </div>
 
               {/* Trust Indicators */}
-              <div className="pt-6 grid grid-cols-3 gap-4 border-t border-white/15 text-left max-w-xl mx-auto lg:mx-0">
+              <div className="pt-5 grid grid-cols-3 gap-4 border-t border-sand-300 text-left max-w-xl mx-auto lg:mx-0">
                 <div>
-                  <div className="font-black text-xl sm:text-2xl text-gold-300">3 Mins</div>
-                  <div className="text-xs text-sand-200/80 font-medium">From Voice to Storefront</div>
+                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">3 Mins</div>
+                  <div className="text-xs text-charcoal-600 font-medium">From Voice to Storefront</div>
                 </div>
                 <div>
-                  <div className="font-black text-xl sm:text-2xl text-gold-300">0%</div>
-                  <div className="text-xs text-sand-200/80 font-medium">Platform Commission</div>
+                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">0%</div>
+                  <div className="text-xs text-charcoal-600 font-medium">Platform Commission</div>
                 </div>
                 <div>
-                  <div className="font-black text-xl sm:text-2xl text-gold-300">₹0</div>
-                  <div className="text-xs text-sand-200/80 font-medium">Setup Cost for Vendors</div>
+                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">₹0</div>
+                  <div className="text-xs text-charcoal-600 font-medium">Setup Cost for Vendors</div>
                 </div>
               </div>
             </div>
 
-            {/* Right Hero Visual: Original Smartphone Mockup Styled in Burgundy & Beige */}
-            <div className="lg:col-span-5 flex justify-center">
-              <div className="relative mx-auto w-full max-w-[320px] sm:max-w-[340px] sm:rotate-2 transition-transform hover:rotate-0">
-                {/* Smartphone Device Frame */}
-                <div className="relative bg-[#1C1618] p-3.5 rounded-[44px] shadow-2xl border-4 border-[#3a2a2e]">
-                  {/* Speaker notch */}
-                  <div className="w-24 h-4 bg-[#120C0E] rounded-full mx-auto mb-2" />
+            {/* Right Hero Visual: 3 Distinct Crystal-Clear Indian Home Business Showcase Frames */}
+            <div className="lg:col-span-6 grid grid-cols-12 gap-4 items-stretch">
+              <Link
+                to="/explore?category=Traditional+Clothing"
+                className="col-span-12 sm:col-span-7 group relative rounded-t-full rounded-b-2xl overflow-hidden border-[3px] border-terracotta-500 shadow-2xl bg-forest-800 h-72 sm:h-[370px]"
+              >
+                <img
+                  src="/images/clothing-arch.jpg"
+                  alt="Traditional Clothing — Handloom Sarees"
+                  className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-500"
+                />
+                <span className="absolute bottom-3 left-3 right-3 px-3 py-1.5 rounded-xl bg-forest-800/85 backdrop-blur-xs text-sand-100 text-xs font-bold flex items-center justify-between">
+                  <span>Traditional Clothing • Handloom</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-gold-300" />
+                </span>
+              </Link>
 
-                  {/* Screen Content */}
-                  <div className="bg-sand-100 rounded-[32px] overflow-hidden border border-sand-300 shadow-inner">
-                    {/* Header Image */}
-                    <div className="relative h-28 overflow-hidden">
-                      <img
-                        src={currentStore.bannerUrl}
-                        alt={currentStore.name}
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#1C1618]/80 via-transparent to-transparent" />
-                      <div className="absolute bottom-2 left-3 text-white">
-                        <span className="text-[10px] uppercase font-bold bg-sage-500 text-sand-100 px-2 py-0.5 rounded-md">
-                          Verified Local
-                        </span>
-                        <h4 className="text-sm font-bold truncate drop-shadow mt-0.5">{currentStore.name}</h4>
-                      </div>
-                    </div>
+              <div className="col-span-12 sm:col-span-5 flex flex-row sm:flex-col gap-4">
+                <Link
+                  to="/explore?category=Handicrafts+%26+Art"
+                  className="flex-1 group relative rounded-2xl overflow-hidden border-2 border-gold-300 shadow-lg h-40 sm:h-[177px] bg-sand-200"
+                >
+                  <img
+                    src="/images/pottery.jpg"
+                    alt="Handicrafts & Clay Pottery"
+                    className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-lg bg-forest-800/85 text-sand-100 text-[11px] font-bold truncate">
+                    Clay Pottery &amp; Decor
+                  </span>
+                </Link>
 
-                    {/* Catalog Teaser */}
-                    <div className="p-3 space-y-2.5">
-                      <div className="flex items-center justify-between text-[11px] text-charcoal-500 font-medium">
-                        <span>⭐ {currentStore.rating} ({currentStore.reviewCount} reviews)</span>
-                        <span className="text-sage-600 font-bold">Open Now</span>
-                      </div>
-
-                      {/* Sample Product item 1 */}
-                      <div className="p-2 bg-white rounded-xl border border-sand-300 flex items-center justify-between gap-2 shadow-soft">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-forest-800 truncate">Dal Makhani Thali</p>
-                          <p className="text-[10px] text-charcoal-500">Fresh homemade pure desi ghee</p>
-                          <p className="text-xs font-black text-forest-800 mt-0.5">₹180</p>
-                        </div>
-                        <Link
-                          to={`/store/${currentStore.id}`}
-                          className="px-2.5 py-1 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg text-[11px] font-bold shrink-0 transition"
-                        >
-                          Add +
-                        </Link>
-                      </div>
-
-                      {/* Sample Product item 2 */}
-                      <div className="p-2 bg-white rounded-xl border border-sand-300 flex items-center justify-between gap-2 shadow-soft">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-forest-800 truncate">Tawa Phulka (Pack of 5)</p>
-                          <p className="text-[10px] text-charcoal-500">100% whole wheat chakki atta</p>
-                          <p className="text-xs font-black text-forest-800 mt-0.5">₹60</p>
-                        </div>
-                        <Link
-                          to={`/store/${currentStore.id}`}
-                          className="px-2.5 py-1 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg text-[11px] font-bold shrink-0 transition"
-                        >
-                          Add +
-                        </Link>
-                      </div>
-
-                      {/* CTA bar inside phone */}
-                      <div className="pt-1">
-                        <Link
-                          to={`/store/${currentStore.id}`}
-                          className="w-full py-2 bg-forest-800 hover:bg-forest-900 text-sand-100 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
-                        >
-                          <ShoppingBag className="w-3.5 h-3.5 text-gold-300" />
-                          <span>Order on WhatsApp (Instant)</span>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Home indicator bar */}
-                  <div className="w-24 h-1 bg-[#3a2a2e] rounded-full mx-auto mt-2" />
-                </div>
+                <Link
+                  to="/explore?category=Home+Kitchen"
+                  className="flex-1 group relative rounded-2xl overflow-hidden border-2 border-forest-800 shadow-lg h-40 sm:h-[177px] bg-sand-200"
+                >
+                  <img
+                    src="/images/kitchen.jpg"
+                    alt="Home Kitchen Brass Thali"
+                    className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-lg bg-forest-800/85 text-sand-100 text-[11px] font-bold truncate">
+                    Home Kitchen &amp; Thalis
+                  </span>
+                </Link>
               </div>
             </div>
 
+          </div>
+        </div>
+
+        {/* Haldi Ajrakh Trim */}
+        <div className="ajrakh-haldi h-3.5 w-full relative z-10" />
+
+        {/* All 6 Categories Quick Showcase Bar right on the Front Page */}
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            {allCategories.map((cat) => (
+              <Link
+                key={cat.name}
+                to={`/explore?category=${encodeURIComponent(cat.name)}`}
+                className="bg-[#FFFCF6] rounded-2xl p-2.5 border border-sand-300 shadow-soft hover:shadow-premium hover:border-terracotta-500 transition group"
+              >
+                <div className="h-24 w-full rounded-xl overflow-hidden bg-sand-200">
+                  <img
+                    src={cat.img}
+                    alt={cat.name}
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = cat.fallback; }}
+                    className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <div className="mt-2 px-0.5">
+                  <div className="text-xs font-bold text-terracotta-600 truncate">{cat.name}</div>
+                  <div className="text-[11px] text-charcoal-600 truncate">{cat.subtitle}</div>
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
@@ -184,14 +236,14 @@ export const LandingPage: React.FC = () => {
       {/* 2. HOW IT WORKS SECTION */}
       <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
         <div className="text-center space-y-3 max-w-2xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-wider text-forest-800 bg-sand-200 px-3 py-1 rounded-full border border-sand-300">
+          <span className="text-xs font-bold uppercase tracking-wider text-forest-800 bg-[#FFFCF6]/95 px-3 py-1 rounded-full border border-sand-300 shadow-soft">
             Frictionless Onboarding
           </span>
           <h2 className="font-editorial font-bold text-3xl sm:text-4xl text-forest-800">
             How It Works in 4 Simple Steps
           </h2>
           <p className="text-sm sm:text-base text-charcoal-600">
-            Designed for first-time digital vendors, hawkers, and women self-help groups. No coding, no complicated forms.
+            Designed for first-time digital vendors, artisans, weavers, bakers, and women self-help groups. No coding, no complicated forms.
           </p>
         </div>
 
@@ -200,25 +252,25 @@ export const LandingPage: React.FC = () => {
             {
               step: '01',
               title: 'Upload Product Photos',
-              desc: 'Take 3–5 quick photos from your mobile camera of your dishes, snacks, jars, or handicrafts.',
+              desc: 'Take 3–5 quick photos from your mobile camera of your sarees, pottery, dishes, spices, or sweets.',
               icon: ShoppingBag,
             },
             {
               step: '02',
               title: 'Speak in Your Language',
-              desc: 'Press the mic and record a 60-second voice note in Hindi or English describing what you make and sell.',
+              desc: 'Press the mic and record a 60-second voice note in Hindi, English, Marathi, or Tamil describing what you sell.',
               icon: Mic,
             },
             {
               step: '03',
               title: 'Generate Digital Store',
-              desc: 'AI instantly crafts your brand name, punchy tagline, English/Hindi descriptions, and smart pricing.',
+              desc: 'AI instantly crafts your brand name, punchy tagline, bilingual product catalog, and smart pricing.',
               icon: Sparkles,
             },
             {
               step: '04',
               title: 'Share QR & Start Selling',
-              desc: 'Print your QR standee for your thela, share on WhatsApp, and receive direct customer orders and UPI.',
+              desc: 'Print your QR standee for your stall or studio, share on WhatsApp, and receive direct orders and UPI.',
               icon: QrCode,
             }
           ].map((item, idx) => {
@@ -226,13 +278,13 @@ export const LandingPage: React.FC = () => {
             return (
               <div
                 key={idx}
-                className="bg-white p-6 rounded-3xl border border-sand-300 shadow-soft hover:shadow-premium transition-all relative group"
+                className="bg-[#FFFCF6]/92 backdrop-blur-sm p-6 rounded-3xl border border-sand-300 shadow-soft hover:shadow-premium transition-all relative group"
               >
                 <div className="text-3xl font-black text-sand-300 group-hover:text-terracotta-500 transition-colors mb-4">
                   {item.step}
                 </div>
-                <div className="w-12 h-12 rounded-2xl bg-forest-50 text-forest-800 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                  <Icon className="w-6 h-6 text-forest-800" />
+                <div className="w-12 h-12 rounded-2xl bg-sand-200 text-forest-800 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <Icon className="w-6 h-6 text-terracotta-500" />
                 </div>
                 <h3 className="font-bold text-lg text-forest-800 mb-2">{item.title}</h3>
                 <p className="text-xs sm:text-sm text-charcoal-600 leading-relaxed">{item.desc}</p>
@@ -243,17 +295,17 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 3. PLATFORM CORE FEATURES */}
-      <section className="bg-sand-200/60 py-16 border-y border-sand-300">
+      <section className="py-16 border-y border-sand-300 bg-[#FAF3E3]/55 backdrop-blur-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-3 max-w-2xl mx-auto mb-12">
-            <span className="text-xs font-bold uppercase tracking-wider text-forest-800 bg-white px-3 py-1 rounded-full border border-sand-300">
+            <span className="text-xs font-bold uppercase tracking-wider text-forest-800 bg-[#FFFCF6]/95 px-3 py-1 rounded-full border border-sand-300">
               Complete Ecosystem
             </span>
             <h2 className="font-editorial font-bold text-3xl sm:text-4xl text-forest-800">
               Everything an Offline Vendor Needs to Scale
             </h2>
             <p className="text-sm sm:text-base text-charcoal-600">
-              Purpose-built tools designed for street commerce, home kitchens, and rural artisanal clusters.
+              Purpose-built tools designed for weavers, potters, street commerce, home kitchens, and rural artisanal clusters.
             </p>
           </div>
 
@@ -267,7 +319,7 @@ export const LandingPage: React.FC = () => {
               },
               {
                 title: 'Voice-First Management',
-                desc: 'Speak updates like "Kachori khatam ho gayi" to update inventory without typing.',
+                desc: 'Speak updates like "Kachori khatam ho gayi" or "5 sarees added" to update inventory without typing.',
                 icon: Mic,
                 link: '/generator'
               },
@@ -279,7 +331,7 @@ export const LandingPage: React.FC = () => {
               },
               {
                 title: 'Fair Pricing Assistant',
-                desc: 'Input ingredient, labour, and packaging costs. Calculate real profit margins and competitive prices.',
+                desc: 'Input material, ingredient, labour, and packaging costs. Calculate real profit margins easily.',
                 icon: Calculator,
                 link: '/pricing'
               },
@@ -313,7 +365,7 @@ export const LandingPage: React.FC = () => {
                 <Link
                   key={idx}
                   to={feature.link}
-                  className="bg-white p-6 rounded-3xl border border-sand-300 shadow-soft hover:shadow-premium transition-all flex flex-col justify-between group"
+                  className="bg-[#FFFCF6]/92 backdrop-blur-sm p-6 rounded-3xl border border-sand-300 shadow-soft hover:shadow-premium transition-all flex flex-col justify-between group"
                 >
                   <div>
                     <div className="w-10 h-10 rounded-xl bg-forest-800 text-gold-300 flex items-center justify-center mb-4 group-hover:bg-terracotta-500 group-hover:text-white transition-colors">
@@ -371,9 +423,9 @@ export const LandingPage: React.FC = () => {
             <div className="bg-sand-100 text-charcoal rounded-3xl p-6 sm:p-8 shadow-2xl space-y-4 border border-sand-300">
               <div className="flex items-center gap-3.5">
                 <img
-                  src="https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=200&auto=format&fit=crop&q=80"
+                  src="/images/chef.jpg"
                   alt="Anjali Sharma"
-                  className="w-14 h-14 rounded-2xl object-cover border-2 border-gold-300"
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-gold-300 opacity-100"
                 />
                 <div>
                   <h4 className="font-bold text-base text-forest-800">Anjali Sharma</h4>
@@ -416,7 +468,7 @@ export const LandingPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             to="/generator"
-            className="w-full sm:w-auto px-8 py-4 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-glow transition"
+            className="w-full sm:w-auto px-8 py-4 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-glow transition"
           >
             <Sparkles className="w-5 h-5 text-gold-200" />
             <span>Launch My Store Now</span>
@@ -424,7 +476,7 @@ export const LandingPage: React.FC = () => {
 
           <Link
             to="/dashboard"
-            className="w-full sm:w-auto px-6 py-4 bg-sand-200 hover:bg-sand-300 text-forest-800 rounded-xl font-bold text-sm sm:text-base transition"
+            className="w-full sm:w-auto px-6 py-4 bg-[#FFFCF6] hover:bg-sand-200 border-2 border-forest-800 text-forest-800 rounded-full font-bold text-sm sm:text-base transition"
           >
             <span>Open Vendor Demo Console</span>
           </Link>

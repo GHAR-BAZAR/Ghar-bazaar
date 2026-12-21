@@ -11,13 +11,13 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   const [showQR, setShowQR] = React.useState(false);
 
   return (
-    <div className="min-h-screen bg-sand-100 flex flex-col">
+    <div className="min-h-screen khadi-blur-bg flex flex-col">
       <div className="flex-1 flex">
         <Sidebar />
         
         <main className="flex-1 min-w-0 pb-20 md:pb-8">
           {/* Top Bar inside Dashboard */}
-          <div className="bg-white border-b border-sand-200 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-16 sm:top-20 z-30 shadow-xs">
+          <div className="bg-[#FFFCF6]/92 backdrop-blur-md border-b border-sand-300 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-16 sm:top-20 z-30 shadow-xs">
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               <h1 className="text-sm sm:text-base font-bold text-forest-900 truncate">
