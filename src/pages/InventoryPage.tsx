@@ -1,32 +1,43 @@
 import React, { useState } from 'react';
-import { 
-  Package, 
-  Plus, 
-  Search, 
-  Edit, 
-  Trash2, 
-  CheckCircle2, 
-  AlertCircle, 
-  Clock, 
+import {
+  Package,
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  CheckCircle2,
   ExternalLink,
   X,
-  Sparkles,
   Filter,
   Mic
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Product, ProductStatus } from '../types';
 import { Link } from 'react-router-dom';
+import { getUI, translateProductStatus } from '../utils/i18n';
+import {
+  getCategoryFallbackImage,
+  getCategoryPresets,
+  getPreviouslySavedImages
+} from '../utils/categoryMedia';
 
 export const InventoryPage: React.FC = () => {
-  const { 
-    currentStore, 
-    currentStoreProducts, 
-    addProduct, 
-    updateProduct, 
-    deleteProduct, 
-    updateProductStatus 
+  const {
+    stores,
+    products,
+    currentStore,
+    currentStoreProducts,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    updateProductStatus,
+    userLanguage
   } = useApp();
+
+  const ui = getUI(userLanguage);
+  const categoryPresets = getCategoryPresets(currentStore.category);
+  const savedCategoryPhotos = getPreviouslySavedImages(currentStore.category, stores, products);
+  const fallbackImg = getCategoryFallbackImage(currentStore.category);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -42,11 +53,11 @@ export const InventoryPage: React.FC = () => {
   const [formDesc, setFormDesc] = useState('');
   const [formPrice, setFormPrice] = useState('');
   const [formCost, setFormCost] = useState('');
-  const [formUnit, setFormUnit] = useState('plate');
-  const [formCategory, setFormCategory] = useState('Main Course');
+  const [formUnit, setFormUnit] = useState('piece');
+  const [formCategory, setFormCategory] = useState('Signature Items');
   const [formStock, setFormStock] = useState('25');
   const [formIsVeg, setFormIsVeg] = useState(true);
-  const [formImageUrl, setFormImageUrl] = useState('https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80');
+  const [formImageUrl, setFormImageUrl] = useState(savedCategoryPhotos[0] || categoryPresets[0]?.url || fallbackImg);
 
   const filteredProducts = currentStoreProducts.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -62,11 +73,15 @@ export const InventoryPage: React.FC = () => {
     setFormDesc('');
     setFormPrice('150');
     setFormCost('60');
-    setFormUnit('plate');
-    setFormCategory('Signature Dishes');
+    setFormUnit(
+      currentStore.category === 'Traditional Clothing' || currentStore.category === 'Handicrafts & Art'
+        ? 'piece'
+        : 'plate'
+    );
+    setFormCategory('Signature Items');
     setFormStock('20');
     setFormIsVeg(true);
-    setFormImageUrl('https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80');
+    setFormImageUrl(savedCategoryPhotos[0] || categoryPresets[0]?.url || fallbackImg);
     setIsAddModalOpen(true);
   };
 
@@ -81,7 +96,7 @@ export const InventoryPage: React.FC = () => {
     setFormCategory(product.category);
     setFormStock(String(product.stockQuantity));
     setFormIsVeg(product.isVeg);
-    setFormImageUrl(product.imageUrl);
+    setFormImageUrl(product.imageUrl || fallbackImg);
     setIsAddModalOpen(true);
   };
 
@@ -100,9 +115,9 @@ export const InventoryPage: React.FC = () => {
         category: formCategory,
         stockQuantity: Number(formStock),
         isVeg: formIsVeg,
-        imageUrl: formImageUrl,
+        imageUrl: formImageUrl || fallbackImg,
       });
-      setToastText(`Updated "${formName}" successfully!`);
+      setToastText(`${ui.common.update}: "${formName}"`);
     } else {
       addProduct({
         storeId: currentStore.id,
@@ -115,12 +130,12 @@ export const InventoryPage: React.FC = () => {
         category: formCategory,
         stockQuantity: Number(formStock),
         isVeg: formIsVeg,
-        imageUrl: formImageUrl,
+        imageUrl: formImageUrl || fallbackImg,
         status: 'available',
         rating: 5.0,
         tags: ['Freshly Added']
       });
-      setToastText(`Added "${formName}" to storefront!`);
+      setToastText(`${ui.common.add}: "${formName}"`);
     }
 
     setIsAddModalOpen(false);
@@ -128,9 +143,9 @@ export const InventoryPage: React.FC = () => {
   };
 
   const handleDelete = (id: string, name: string) => {
-    if (window.confirm(`Are you sure you want to remove "${name}" from your catalog?`)) {
+    if (window.confirm(`${ui.common.delete} "${name}"?`)) {
       deleteProduct(id);
-      setToastText(`Removed "${name}" from inventory.`);
+      setToastText(`${ui.common.delete}: "${name}"`);
       setTimeout(() => setToastText(null), 3000);
     }
   };
@@ -153,10 +168,10 @@ export const InventoryPage: React.FC = () => {
 
     if (matched) {
       updateProductStatus(matched.id, targetStatus);
-      setToastText(`Voice update: "${matched.name}" marked ${targetStatus.replace('_', ' ')}!`);
+      setToastText(`${matched.name} → ${translateProductStatus(targetStatus, userLanguage)}`);
       setVoiceCommand('');
     } else {
-      setToastText('Could not match a dish name. Try mentioning e.g. "Rajma sold out" or "Halwa available".');
+      setToastText(ui.common.noResults);
     }
     setTimeout(() => setToastText(null), 3500);
   };
@@ -165,15 +180,15 @@ export const InventoryPage: React.FC = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       const sample = currentStoreProducts[0]
-        ? `${currentStoreProducts[0].name.split(' ')[0]} khatam ho gaya`
-        : 'Dal sold out';
+        ? `${currentStoreProducts[0].name.split(' ')[0]} sold out`
+        : 'Item sold out';
       setVoiceCommand(sample);
       applyVoiceStockCommand(sample);
       return;
     }
 
     const rec = new SpeechRecognition();
-    rec.lang = 'hi-IN';
+    rec.lang = userLanguage === 'en' ? 'en-IN' : 'hi-IN';
     rec.interimResults = false;
     setIsListeningCmd(true);
     rec.onresult = (event: any) => {
@@ -187,10 +202,12 @@ export const InventoryPage: React.FC = () => {
     rec.start();
   };
 
+  const quickImageOptions = Array.from(
+    new Set([...savedCategoryPhotos, ...categoryPresets.map(p => p.url)])
+  ).slice(0, 6);
+
   return (
     <div className="space-y-6">
-      
-      {/* Toast Alert */}
       {toastText && (
         <div className="fixed top-20 right-6 z-50 bg-forest-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 border border-gold-400 animate-fade-in text-xs font-bold">
           <CheckCircle2 className="w-4 h-4 text-gold-300" />
@@ -203,13 +220,13 @@ export const InventoryPage: React.FC = () => {
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-forest-50 text-forest-800 rounded-full text-xs font-bold border border-forest-200 mb-2">
             <Package className="w-3.5 h-3.5 text-forest-700" />
-            <span>Live Stock & Product Manager</span>
+            <span>{ui.inventory.badge}</span>
           </div>
           <h1 className="font-display font-black text-2xl sm:text-3xl text-forest-950">
-            Menu & Inventory Control
+            {ui.inventory.title}
           </h1>
           <p className="text-xs sm:text-sm text-charcoal-600 mt-1">
-            Toggle item availability with 1-click. Changes reflect immediately on your customer QR storefront.
+            {ui.inventory.subtitle}
           </p>
         </div>
 
@@ -220,7 +237,7 @@ export const InventoryPage: React.FC = () => {
             className="px-4 py-2.5 bg-sand-100 hover:bg-sand-200 text-forest-950 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-sand-300 transition"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            <span>View Public Menu</span>
+            <span>{ui.inventory.viewPublicMenu}</span>
           </Link>
 
           <button
@@ -228,7 +245,7 @@ export const InventoryPage: React.FC = () => {
             className="px-4 py-2.5 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm transition"
           >
             <Plus className="w-4 h-4 text-gold-300" />
-            <span>+ Add New Item</span>
+            <span>{ui.inventory.addNewItem}</span>
           </button>
         </div>
       </div>
@@ -245,7 +262,7 @@ export const InventoryPage: React.FC = () => {
           }`}
         >
           <Mic className="w-3.5 h-3.5 text-gold-300" />
-          <span>{isListeningCmd ? 'Listening...' : 'Speak Stock Update'}</span>
+          <span>{isListeningCmd ? ui.inventory.listening : ui.inventory.speakStockUpdate}</span>
         </button>
 
         <div className="flex-1 flex items-center gap-2">
@@ -254,7 +271,7 @@ export const InventoryPage: React.FC = () => {
             value={voiceCommand}
             onChange={(e) => setVoiceCommand(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && applyVoiceStockCommand(voiceCommand)}
-            placeholder='Try: "Gajar Halwa available" or "Dal Makhani khatam ho gaya"'
+            placeholder={ui.inventory.voicePlaceholder}
             className="flex-1 px-3 py-2 bg-white rounded-xl border border-forest-200 text-xs focus:outline-none focus:border-forest-600"
           />
           <button
@@ -262,7 +279,7 @@ export const InventoryPage: React.FC = () => {
             onClick={() => applyVoiceStockCommand(voiceCommand)}
             className="px-3 py-2 bg-gold-400 hover:bg-gold-500 text-forest-950 rounded-xl text-xs font-bold shrink-0"
           >
-            Apply
+            {ui.common.apply}
           </button>
         </div>
       </div>
@@ -273,7 +290,7 @@ export const InventoryPage: React.FC = () => {
           <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-3" />
           <input
             type="text"
-            placeholder="Search items by English or Hindi name..."
+            placeholder={ui.inventory.searchPlaceholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-2 bg-sand-50 rounded-xl border border-sand-200 text-xs sm:text-sm focus:outline-none focus:border-forest-600"
@@ -287,10 +304,10 @@ export const InventoryPage: React.FC = () => {
             onChange={(e) => setFilterStatus(e.target.value)}
             className="px-3 py-2 bg-sand-50 rounded-xl border border-sand-200 text-xs font-semibold text-charcoal-800 focus:outline-none"
           >
-            <option value="all">All Statuses ({currentStoreProducts.length})</option>
-            <option value="available">Available Only</option>
-            <option value="sold_out">Sold Out Only</option>
-            <option value="tomorrow_only">Tomorrow Only</option>
+            <option value="all">{ui.inventory.allStatuses} ({currentStoreProducts.length})</option>
+            <option value="available">{translateProductStatus('available', userLanguage)}</option>
+            <option value="sold_out">{translateProductStatus('sold_out', userLanguage)}</option>
+            <option value="tomorrow_only">{translateProductStatus('tomorrow_only', userLanguage)}</option>
           </select>
         </div>
       </div>
@@ -301,13 +318,13 @@ export const InventoryPage: React.FC = () => {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-sand-50/70 border-b border-sand-200 text-charcoal-500 font-semibold uppercase text-[10px] tracking-wider">
-                <th className="py-3.5 px-5">Product Details</th>
-                <th className="py-3.5 px-5">Category</th>
-                <th className="py-3.5 px-5">Selling Price</th>
-                <th className="py-3.5 px-5">Cost & Margin</th>
-                <th className="py-3.5 px-5">Stock Qty</th>
-                <th className="py-3.5 px-5">Availability Status (Live)</th>
-                <th className="py-3.5 px-5 text-right">Actions</th>
+                <th className="py-3.5 px-5">{ui.inventory.colProduct}</th>
+                <th className="py-3.5 px-5">{ui.inventory.colCategory}</th>
+                <th className="py-3.5 px-5">{ui.inventory.colPrice}</th>
+                <th className="py-3.5 px-5">{ui.inventory.colMargin}</th>
+                <th className="py-3.5 px-5">{ui.inventory.colStock}</th>
+                <th className="py-3.5 px-5">{ui.inventory.colStatus}</th>
+                <th className="py-3.5 px-5 text-right">{ui.inventory.colActions}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sand-200">
@@ -317,14 +334,13 @@ export const InventoryPage: React.FC = () => {
 
                 return (
                   <tr key={product.id} className="hover:bg-sand-50/50 transition">
-                    
-                    {/* Image and Name */}
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-3">
-                        <img 
-                          src={product.imageUrl} 
-                          alt={product.name} 
-                          className="w-12 h-12 rounded-xl object-cover border border-sand-300 shrink-0" 
+                        <img
+                          src={product.imageUrl || fallbackImg}
+                          alt={product.name}
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
+                          className="w-12 h-12 rounded-xl object-cover border border-sand-300 shrink-0"
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
@@ -345,92 +361,70 @@ export const InventoryPage: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* Category */}
                     <td className="py-3.5 px-5 text-charcoal-700 font-medium">
                       <span className="px-2 py-0.5 bg-sand-100 rounded-md text-[11px]">
                         {product.category}
                       </span>
                     </td>
 
-                    {/* Price */}
                     <td className="py-3.5 px-5">
                       <span className="font-bold text-sm text-forest-900">₹{product.price}</span>
                       <span className="text-[10px] text-charcoal-400 block">/ {product.unit}</span>
                     </td>
 
-                    {/* Cost & Margin */}
                     <td className="py-3.5 px-5">
                       {profit !== null ? (
                         <div>
                           <span className="text-emerald-700 font-bold">+{margin}%</span>
-                          <span className="text-[10px] text-charcoal-400 block">₹{profit} profit/unit</span>
+                          <span className="text-[10px] text-charcoal-400 block">₹{profit} {ui.inventory.profitPerUnit}</span>
                         </div>
                       ) : (
                         <span className="text-charcoal-400">-</span>
                       )}
                     </td>
 
-                    {/* Stock Quantity */}
                     <td className="py-3.5 px-5 font-bold text-charcoal-800">
-                      {product.stockQuantity} {product.unit}s
+                      {product.stockQuantity} {product.unit}
                     </td>
 
-                    {/* Status Toggle Switcher */}
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => updateProductStatus(product.id, 'available')}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
-                            product.status === 'available'
-                              ? 'bg-emerald-600 text-white shadow-xs'
-                              : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
-                          }`}
-                        >
-                          Available
-                        </button>
-
-                        <button
-                          onClick={() => updateProductStatus(product.id, 'sold_out')}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
-                            product.status === 'sold_out'
-                              ? 'bg-red-600 text-white shadow-xs'
-                              : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
-                          }`}
-                        >
-                          Sold Out
-                        </button>
-
-                        <button
-                          onClick={() => updateProductStatus(product.id, 'tomorrow_only')}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
-                            product.status === 'tomorrow_only'
-                              ? 'bg-amber-600 text-white shadow-xs'
-                              : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
-                          }`}
-                        >
-                          Tomorrow
-                        </button>
+                        {(['available', 'sold_out', 'tomorrow_only'] as ProductStatus[]).map(st => (
+                          <button
+                            key={st}
+                            onClick={() => updateProductStatus(product.id, st)}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                              product.status === st
+                                ? st === 'available'
+                                  ? 'bg-emerald-600 text-white shadow-xs'
+                                  : st === 'sold_out'
+                                  ? 'bg-red-600 text-white shadow-xs'
+                                  : 'bg-amber-600 text-white shadow-xs'
+                                : 'bg-sand-100 text-charcoal-600 hover:bg-sand-200'
+                            }`}
+                          >
+                            {translateProductStatus(st, userLanguage)}
+                          </button>
+                        ))}
                       </div>
                     </td>
 
-                    {/* Actions */}
                     <td className="py-3.5 px-5 text-right space-x-1">
                       <button
                         onClick={() => openEditModal(product)}
                         className="p-1.5 text-charcoal-500 hover:text-forest-800 hover:bg-sand-100 rounded-lg transition"
-                        title="Edit product"
+                        title={ui.common.edit}
                       >
                         <Edit className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDelete(product.id, product.name)}
                         className="p-1.5 text-charcoal-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                        title="Delete product"
+                        title={ui.common.delete}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
-
                   </tr>
                 );
               })}
@@ -445,9 +439,9 @@ export const InventoryPage: React.FC = () => {
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-sand-200 my-8">
             <div className="flex items-center justify-between pb-3 border-b border-sand-200 mb-4">
               <h3 className="font-bold text-lg text-forest-950">
-                {editingProduct ? 'Edit Menu Product' : 'Add New Dish or Product'}
+                {editingProduct ? ui.inventory.modalEditTitle : ui.inventory.modalAddTitle}
               </h3>
-              <button 
+              <button
                 onClick={() => setIsAddModalOpen(false)}
                 className="p-1 rounded-full text-charcoal-400 hover:text-charcoal-700 hover:bg-sand-100"
               >
@@ -456,14 +450,12 @@ export const InventoryPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
-              
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-charcoal-800 block mb-1">Item Name (English)*</label>
+                  <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.itemNameEn}</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Special Dal Makhani Thali"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
                     className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 font-semibold focus:outline-none focus:border-forest-600"
@@ -471,10 +463,9 @@ export const InventoryPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-charcoal-800 block mb-1">Hindi Name (Optional)</label>
+                  <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.itemNameLocal}</label>
                   <input
                     type="text"
-                    placeholder="e.g. दाल मखनी थाली"
                     value={formHindiName}
                     onChange={(e) => setFormHindiName(e.target.value)}
                     className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 font-semibold focus:outline-none focus:border-forest-600"
@@ -483,10 +474,9 @@ export const InventoryPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="font-bold text-charcoal-800 block mb-1">Description / Key Ingredients</label>
+                <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.descLabel}</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Slow-cooked overnight in pure desi ghee, served with basmati rice..."
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
                   className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 focus:outline-none focus:border-forest-600"
@@ -495,7 +485,7 @@ export const InventoryPage: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-charcoal-800 block mb-1">Selling Price (₹)*</label>
+                  <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.sellingPrice}</label>
                   <input
                     type="number"
                     required
@@ -506,7 +496,7 @@ export const InventoryPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-charcoal-800 block mb-1">Cost to Make (₹)</label>
+                  <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.costPrice}</label>
                   <input
                     type="number"
                     value={formCost}
@@ -516,10 +506,9 @@ export const InventoryPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-charcoal-800 block mb-1">Unit</label>
+                  <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.unitLabel}</label>
                   <input
                     type="text"
-                    placeholder="plate, kg, jar"
                     value={formUnit}
                     onChange={(e) => setFormUnit(e.target.value)}
                     className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 focus:outline-none focus:border-forest-600"
@@ -529,7 +518,7 @@ export const InventoryPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-charcoal-800 block mb-1">Category</label>
+                  <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.categoryLabel}</label>
                   <input
                     type="text"
                     value={formCategory}
@@ -539,7 +528,7 @@ export const InventoryPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-charcoal-800 block mb-1">Daily Stock Quantity</label>
+                  <label className="font-bold text-charcoal-800 block mb-1">{ui.inventory.stockQtyLabel}</label>
                   <input
                     type="number"
                     value={formStock}
@@ -549,10 +538,33 @@ export const InventoryPage: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="font-bold text-charcoal-800 block mb-1">Photo Image URL</label>
+              {/* Business-specific / saved quick image picker */}
+              <div className="space-y-2">
+                <label className="font-bold text-charcoal-800 block">{ui.inventory.savedAndCategoryPhotos}</label>
+                <div className="flex flex-wrap gap-2">
+                  {quickImageOptions.map((imgUrl, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setFormImageUrl(imgUrl)}
+                      className={`p-1 rounded-xl border transition ${
+                        formImageUrl === imgUrl
+                          ? 'border-forest-800 ring-2 ring-forest-300'
+                          : 'border-sand-300 opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`Preset ${idx + 1}`}
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
+                        className="w-11 h-11 rounded-lg object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+                <label className="font-bold text-charcoal-800 block mb-1 pt-1">{ui.inventory.photoUrlLabel}</label>
                 <input
-                  type="url"
+                  type="text"
                   value={formImageUrl}
                   onChange={(e) => setFormImageUrl(e.target.value)}
                   className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 focus:outline-none focus:border-forest-600 font-mono text-[11px]"
@@ -568,7 +580,7 @@ export const InventoryPage: React.FC = () => {
                   className="w-4 h-4 text-emerald-600 rounded focus:ring-forest-500"
                 />
                 <label htmlFor="isVegCheck" className="font-semibold text-charcoal-800 cursor-pointer">
-                  Pure Vegetarian Item
+                  {ui.inventory.pureVegLabel}
                 </label>
               </div>
 
@@ -578,21 +590,19 @@ export const InventoryPage: React.FC = () => {
                   onClick={() => setIsAddModalOpen(false)}
                   className="px-4 py-2.5 rounded-xl border border-sand-300 font-semibold text-charcoal-600 hover:bg-sand-100 transition"
                 >
-                  Cancel
+                  {ui.common.cancel}
                 </button>
                 <button
                   type="submit"
                   className="px-6 py-2.5 bg-forest-800 hover:bg-forest-900 text-white rounded-xl font-bold shadow-md transition"
                 >
-                  {editingProduct ? 'Update Product' : 'Add to Catalog'}
+                  {editingProduct ? ui.inventory.updateBtn : ui.inventory.addBtn}
                 </button>
               </div>
-
             </form>
           </div>
         </div>
       )}
-
     </div>
   );
 };

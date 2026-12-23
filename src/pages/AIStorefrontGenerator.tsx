@@ -1,102 +1,157 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Sparkles, 
-  Upload, 
-  Mic, 
-  Trash2, 
-  ArrowRight, 
-  ArrowLeft, 
-  CheckCircle2, 
-  QrCode, 
-  Copy, 
-  Check, 
-  ExternalLink, 
+import {
+  Sparkles,
+  Upload,
+  Trash2,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Copy,
+  Check,
+  ExternalLink,
   Image as ImageIcon,
-  Tag,
-  DollarSign,
-  Share2,
   RefreshCw,
-  Lightbulb
+  Lightbulb,
+  RotateCcw
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { QRCodeSVG } from 'qrcode.react';
 import { useApp } from '../context/AppContext';
 import { VoiceRecorder } from '../components/common/VoiceRecorder';
-import { BusinessCategory, Language, Product } from '../types';
+import { BusinessCategory, Language } from '../types';
 import { DisclaimerBanner } from '../components/common/DisclaimerBanner';
+import { getUI, translateCategory } from '../utils/i18n';
+import {
+  getAllKnownPresetUrls,
+  getCategoryFallbackImage,
+  getCategoryPresets,
+  getDefaultCategoryImages,
+  getPreviouslySavedImages,
+  persistSavedImagesForCategory
+} from '../utils/categoryMedia';
+
+const DRAFT_STORAGE_KEY = 'gharbazaar_store_builder_draft_v1';
+
+interface GeneratedBrandPreview {
+  name: string;
+  tagline: string;
+  story: string;
+  products: Array<{
+    name: string;
+    hindiName: string;
+    desc: string;
+    price: number;
+    cost: number;
+    label: string;
+    image: string;
+  }>;
+}
+
+interface BuilderDraft {
+  currentStep: number;
+  businessName: string;
+  category: BusinessCategory;
+  cityLocation: string;
+  ownerName: string;
+  prefLanguage: Language;
+  uploadedImages: string[];
+  voiceTranscript: string;
+  generatedBrand: GeneratedBrandPreview | null;
+}
+
+function loadDraft(defaultLang: Language): BuilderDraft {
+  const defaultCategory: BusinessCategory = 'Home Kitchen';
+  const fallback: BuilderDraft = {
+    currentStep: 1,
+    businessName: '',
+    category: defaultCategory,
+    cityLocation: 'Chandni Chowk, Delhi',
+    ownerName: 'Ram Prasad Sharma',
+    prefLanguage: defaultLang || 'en',
+    uploadedImages: getDefaultCategoryImages(defaultCategory, 3),
+    voiceTranscript: '',
+    generatedBrand: null,
+  };
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return {
+      ...fallback,
+      ...parsed,
+      uploadedImages:
+        Array.isArray(parsed.uploadedImages) && parsed.uploadedImages.length > 0
+          ? parsed.uploadedImages
+          : getDefaultCategoryImages(parsed.category || defaultCategory, 3),
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 export const AIStorefrontGenerator: React.FC = () => {
-  const { createNewStore, userLanguage, userPhone } = useApp();
+  const { createNewStore, userLanguage, userPhone, stores, products } = useApp();
   const navigate = useNavigate();
+  const ui = getUI(userLanguage);
 
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  const initialDraft = loadDraft(userLanguage);
 
-  // Step 1: Business details
-  const [businessName, setBusinessName] = useState('');
-  const [category, setCategory] = useState<BusinessCategory>('Street Food');
-  const [cityLocation, setCityLocation] = useState('Chandni Chowk, Delhi');
-  const [ownerName, setOwnerName] = useState('Ram Prasad Sharma');
-  const [prefLanguage, setPrefLanguage] = useState<Language>(userLanguage || 'hi');
+  const [currentStep, setCurrentStep] = useState<number>(initialDraft.currentStep);
+  const [businessName, setBusinessName] = useState(initialDraft.businessName);
+  const [category, setCategory] = useState<BusinessCategory>(initialDraft.category);
+  const [cityLocation, setCityLocation] = useState(initialDraft.cityLocation);
+  const [ownerName, setOwnerName] = useState(initialDraft.ownerName);
+  const [prefLanguage, setPrefLanguage] = useState<Language>(initialDraft.prefLanguage);
+  const [uploadedImages, setUploadedImages] = useState<string[]>(initialDraft.uploadedImages);
+  const [voiceTranscript, setVoiceTranscript] = useState(initialDraft.voiceTranscript);
+  const [generatedBrand, setGeneratedBrand] = useState<GeneratedBrandPreview | null>(initialDraft.generatedBrand);
 
-  // Step 2: Product images
-  const samplePhotoPresets = [
-    {
-      name: 'Desi Ghee Samosa',
-      url: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      name: 'Dal Makhani & Jeera Rice',
-      url: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      name: 'Kulhad Wali Chai',
-      url: 'https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      name: 'Tawa Phulka Pack',
-      url: 'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      name: 'Mango Pickle Jar',
-      url: 'https://images.unsplash.com/photo-1628294895950-9805252327bc?w=600&auto=format&fit=crop&q=80',
-    }
-  ];
-
-  const [uploadedImages, setUploadedImages] = useState<string[]>([
-    samplePhotoPresets[0].url,
-    samplePhotoPresets[1].url,
-    samplePhotoPresets[2].url
-  ]);
-
-  // Step 3: Voice Note
-  const [voiceTranscript, setVoiceTranscript] = useState(
-    'Hum pure desi ghee ke khasta samosa aur urad dal bedmi puri banate hain. Samosa 40 rupaye plate hai chutney ke saath aur bedmi subzi 80 rupaye ki plate hai. Roz subah taaza banta hai.'
-  );
-
-  // Step 4: AI Simulation state
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiGenerationStage, setAiGenerationStage] = useState(0);
-  const [generatedBrand, setGeneratedBrand] = useState<{
-    name: string;
-    tagline: string;
-    story: string;
-    products: Array<{
-      name: string;
-      hindiName: string;
-      desc: string;
-      price: number;
-      cost: number;
-      label: string;
-      image: string;
-    }>;
-  } | null>(null);
-
-  // Step 5: Publishing state
   const [publishedStoreId, setPublishedStoreId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Handle local image file uploads persisted via Data URL
+  // Persist every draft change immediately so voice input, photos, and step state are never lost
+  useEffect(() => {
+    try {
+      const draft: BuilderDraft = {
+        currentStep: currentStep === 5 ? 1 : currentStep,
+        businessName,
+        category,
+        cityLocation,
+        ownerName,
+        prefLanguage,
+        uploadedImages,
+        voiceTranscript,
+        generatedBrand,
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch {
+      // ignore quota issues
+    }
+  }, [currentStep, businessName, category, cityLocation, ownerName, prefLanguage, uploadedImages, voiceTranscript, generatedBrand]);
+
+  const categoryPresets = getCategoryPresets(category);
+  const previouslySavedCategoryImages = getPreviouslySavedImages(category, stores, products).filter(
+    url => !categoryPresets.some(p => p.url === url)
+  );
+  const categoryFallback = getCategoryFallbackImage(category);
+
+  // Switch category -> update sample photos to match the newly chosen business type,
+  // preserving custom user uploads and previously saved images for that category.
+  const handleCategoryChange = (nextCategory: BusinessCategory) => {
+    setCategory(nextCategory);
+    const knownPresetUrls = getAllKnownPresetUrls();
+    const customUploads = uploadedImages.filter(img => !knownPresetUrls.has(img));
+    const savedForNext = getPreviouslySavedImages(nextCategory, stores, products);
+    const presetsForNext = getDefaultCategoryImages(nextCategory, 3);
+    const combined = Array.from(new Set([...customUploads, ...savedForNext, ...presetsForNext])).slice(0, 5);
+    setUploadedImages(combined);
+    setGeneratedBrand(null);
+  };
+
+  // Handle local image file uploads persisted via Data URL + saved for future reuse
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
@@ -107,7 +162,9 @@ export const AIStorefrontGenerator: React.FC = () => {
         const reader = new FileReader();
         reader.onload = () => {
           if (typeof reader.result === 'string') {
-            setUploadedImages((prev) => [...prev, reader.result as string].slice(0, 5));
+            const dataUrl = reader.result as string;
+            persistSavedImagesForCategory(category, [dataUrl]);
+            setUploadedImages((prev) => Array.from(new Set([...prev, dataUrl])).slice(0, 5));
           }
         };
         reader.readAsDataURL(file);
@@ -124,6 +181,21 @@ export const AIStorefrontGenerator: React.FC = () => {
     setUploadedImages(prev => prev.filter((_, i) => i !== index));
   };
 
+  const handleResetDraft = () => {
+    const freshCat: BusinessCategory = 'Home Kitchen';
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    setCurrentStep(1);
+    setBusinessName('');
+    setCategory(freshCat);
+    setCityLocation('Chandni Chowk, Delhi');
+    setOwnerName('Ram Prasad Sharma');
+    setPrefLanguage(userLanguage || 'en');
+    setUploadedImages(getDefaultCategoryImages(freshCat, 3));
+    setVoiceTranscript('');
+    setGeneratedBrand(null);
+    setPublishedStoreId(null);
+  };
+
   const buildCategoryCatalog = (
     cat: BusinessCategory,
     transcript: string,
@@ -133,6 +205,7 @@ export const AIStorefrontGenerator: React.FC = () => {
       transcript.matchAll(/(?:₹\s*|rs\.?\s*|rupees\s*)(\d+)|(\d+)\s*(?:rupaye|rupees|rs|\/-)/gi)
     ).map((m) => Number(m[1] || m[2])).filter((n) => n >= 10 && n <= 10000);
 
+    // Extract any custom item phrases separated by commas or "and" when user speaks custom items
     const templates: Record<
       BusinessCategory,
       Array<{ name: string; hindiName: string; desc: string; price: number; label: string }>
@@ -141,7 +214,7 @@ export const AIStorefrontGenerator: React.FC = () => {
         {
           name: 'Special Crispy Khasta Samosa (2 Pcs)',
           hindiName: 'देसी घी खस्ता समोसा',
-          desc: 'Spiced potato filling with roasted cashews, served with mint-coriander and sweet saunth chutneys.',
+          desc: 'Spiced potato filling with roasted cashews, served with mint and sweet tamarind chutneys.',
           price: 40,
           label: 'Crispy & Fresh',
         },
@@ -155,14 +228,14 @@ export const AIStorefrontGenerator: React.FC = () => {
         {
           name: 'Adrak Elaichi Masala Chai (Kulhad)',
           hindiName: 'अदरक इलायची कुल्हड़ चाय',
-          desc: 'Brewed fresh with crushed hill ginger and green cardamom.',
+          desc: 'Brewed fresh with crushed ginger and green cardamom in earthen clay cups.',
           price: 25,
           label: 'Customer Favorite',
         },
       ],
       'Home Kitchen': [
         {
-          name: 'Ghar Jaisi Dal Makhani & Jeera Rice Thali',
+          name: 'Homestyle Dal Makhani & Jeera Rice Thali',
           hindiName: 'घर की दाल मखनी और जीरा राइस थाली',
           desc: 'Slow-cooked lentils in pure desi ghee with 4 phulkas, rice, salad and raita.',
           price: 180,
@@ -171,7 +244,7 @@ export const AIStorefrontGenerator: React.FC = () => {
         {
           name: 'Rajma Chawal Comfort Bowl',
           hindiName: 'पंजाबी राजमा चावल',
-          desc: 'Homestyle jammu rajma simmered with ginger-garlic masala over steamed basmati rice.',
+          desc: 'Homestyle rajma simmered with ginger-garlic masala over steamed basmati rice.',
           price: 140,
           label: 'Light & Wholesome',
         },
@@ -185,21 +258,21 @@ export const AIStorefrontGenerator: React.FC = () => {
       ],
       'Pickles & Spices': [
         {
-          name: 'Sun-Dried Bihari Mango Pickle (500g Jar)',
+          name: 'Sun-Dried Mango Pickle (500g Jar)',
           hindiName: 'धूप में पका आम का देसी अचार',
-          desc: 'Hand-cut raw mangoes cured in cold-pressed mustard oil and roasted panch-phoran spices.',
+          desc: 'Hand-cut raw mangoes cured in cold-pressed mustard oil and roasted spices.',
           price: 220,
           label: 'Zero Preservatives',
         },
         {
           name: 'Stuffed Red Chilli Achaar (400g)',
-          hindiName: 'बनारसी भरवां लाल मिर्च अचार',
+          hindiName: 'भरवां लाल मिर्च अचार',
           desc: 'Sun-dried red chillies stuffed with tangy amchoor, fennel, and mustard seeds.',
           price: 240,
           label: 'Heritage Recipe',
         },
         {
-          name: 'Homemade Haldi & Garam Masala Pack',
+          name: 'Stone-Ground Haldi & Garam Masala',
           hindiName: 'चक्की पिसा गरम मसाला',
           desc: 'Small-batch stone-ground aromatic spices packed fresh weekly.',
           price: 150,
@@ -208,24 +281,24 @@ export const AIStorefrontGenerator: React.FC = () => {
       ],
       'Handicrafts & Art': [
         {
-          name: 'Hand-Block Printed Cotton Tote Bag',
-          hindiName: 'सांगानेरी ब्लॉक प्रिंट कॉटन बैग',
-          desc: 'Natural vegetable-dyed heavy canvas tote bag crafted by village women artisans.',
-          price: 350,
-          label: 'SHG Handcrafted',
+          name: 'Hand-Thrown Terracotta Water Matka',
+          hindiName: 'मिट्टी का ठंडा घड़ा',
+          desc: 'Natural unglazed terracotta pitcher handcrafted by local potters.',
+          price: 320,
+          label: 'Eco Clay Craft',
         },
         {
           name: 'Hand-Painted Terracotta Diya Set (6 Pcs)',
           hindiName: 'हाथ से सजे मिट्टी के दीये',
           desc: 'Wheel-thrown clay diyas painted with traditional festive motifs.',
           price: 240,
-          label: 'Eco Friendly',
+          label: 'SHG Handcrafted',
         },
         {
-          name: 'Natural Indigo Cushion Cover Pair',
-          hindiName: 'नील रंगाई कुशन कवर',
-          desc: 'Hand-stitched pure cotton cushion covers with wooden button closure.',
-          price: 450,
+          name: 'Kiln-Fired Clay Kulhad Set (6 Pcs)',
+          hindiName: 'मिट्टी के कुल्हड़ सेट',
+          desc: 'Reusable earthy clay cups finished smoothly for daily tea and serving.',
+          price: 180,
           label: 'Artisan Special',
         },
       ],
@@ -240,14 +313,14 @@ export const AIStorefrontGenerator: React.FC = () => {
         {
           name: 'Atta Jaggery Dry-Fruit Cookies (300g)',
           hindiName: 'आटा और गुड़ के बिस्कुट',
-          desc: 'Baked fresh with zero maida and zero refined sugar.',
+          desc: 'Baked fresh with whole wheat, jaggery, and zero refined sugar.',
           price: 160,
           label: 'Healthy Bake',
         },
         {
           name: 'Homemade Eggless Milk Cake (400g)',
           hindiName: 'शुद्ध खोया मिल्क केक',
-          desc: 'Caramelized slow-reduced farm milk sweet.',
+          desc: 'Caramelized slow-reduced farm milk sweet crafted in small batches.',
           price: 260,
           label: 'Fresh Batch',
         },
@@ -261,23 +334,26 @@ export const AIStorefrontGenerator: React.FC = () => {
           label: 'Pure Handloom',
         },
         {
-          name: 'Chikankari Cotton Stole',
-          hindiName: 'लखनवी चिकनकारी दुपट्टा',
-          desc: 'Hand-embroidered lightweight everyday stole.',
-          price: 480,
-          label: 'Artisan Made',
+          name: 'Block-Print Cotton Heritage Saree',
+          hindiName: 'ब्लॉक प्रिंट कॉटन साड़ी',
+          desc: 'Hand-printed with natural vegetable dyes by skilled women weavers.',
+          price: 850,
+          label: 'Artisan Weave',
         },
         {
-          name: 'Traditional Embroidered Potli Clutch',
-          hindiName: 'कशीदाकारी पोटली बैग',
-          desc: 'Festive silk-cotton potli finished with handmade tassels.',
-          price: 320,
-          label: 'Wedding Special',
+          name: 'Khadi Woven Heritage Border Stole',
+          hindiName: 'खादी बुनाई दुपट्टा',
+          desc: 'Lightweight breathable handspun cotton stole with classic borders.',
+          price: 420,
+          label: 'Handcrafted',
         },
       ],
     };
 
     const selected = templates[cat] || templates['Home Kitchen'];
+    const fallbackImg = getCategoryFallbackImage(cat);
+    const defaultCatImgs = getDefaultCategoryImages(cat, 3);
+
     return selected.map((item, idx) => {
       const price = priceMatches[idx] || item.price;
       const cost = Math.round(price * 0.44);
@@ -285,45 +361,47 @@ export const AIStorefrontGenerator: React.FC = () => {
         ...item,
         price,
         cost,
-        image: photos[idx] || samplePhotoPresets[idx % samplePhotoPresets.length].url,
+        image: photos[idx] || photos[0] || defaultCatImgs[idx] || fallbackImg,
       };
     });
   };
 
-  // Run simulated AI reasoning grounded in user details + voice transcript
+  // Run simulated AI reasoning grounded in user details + saved voice transcript
   const triggerAIGeneration = () => {
+    if (!voiceTranscript.trim()) return;
     setIsGenerating(true);
     setAiGenerationStage(1);
 
-    setTimeout(() => setAiGenerationStage(2), 700);
-    setTimeout(() => setAiGenerationStage(3), 1400);
-    setTimeout(() => setAiGenerationStage(4), 2100);
+    setTimeout(() => setAiGenerationStage(2), 600);
+    setTimeout(() => setAiGenerationStage(3), 1200);
+    setTimeout(() => setAiGenerationStage(4), 1800);
 
     setTimeout(() => {
+      const firstOwner = ownerName.split(' ')[0] || 'Artisan';
       const defaultBrandByCategory: Record<BusinessCategory, string> = {
-        'Street Food': `${ownerName.split(' ')[0] || 'Desi'} Ji Swad Express`,
-        'Home Kitchen': `${ownerName.split(' ')[0] || 'Annapurna'} Ghar Ki Rasoi`,
-        'Pickles & Spices': `${ownerName.split(' ')[0] || 'Dadi Maa'} Desi Achaar Bhandar`,
-        'Handicrafts & Art': 'Virasat Women Artisan Collective',
-        'Bakery & Sweets': 'Shuddh Desi Mithai & Bakes',
-        'Traditional Clothing': 'Parampara Handloom Studio',
+        'Street Food': `${firstOwner} Fresh Street Kitchen`,
+        'Home Kitchen': `${firstOwner} Home Kitchen`,
+        'Pickles & Spices': `${firstOwner} Heritage Pickles & Spices`,
+        'Handicrafts & Art': `${firstOwner} Clay & Craft Studio`,
+        'Bakery & Sweets': `${firstOwner} Homemade Sweets & Bakes`,
+        'Traditional Clothing': `${firstOwner} Handloom Studio`,
       };
 
       const defaultTaglineByCategory: Record<BusinessCategory, string> = {
-        'Street Food': 'Har bite mein ghar jaisa crispy aur taaza swaad',
-        'Home Kitchen': 'Maa ke haathon jaisa shuddh aur taaza bhojan',
-        'Pickles & Spices': '100% dhoop mein paka, bina kisi milawat ke',
-        'Handicrafts & Art': 'Gaon aur shahar ki mahila karigaron ki kala',
-        'Bakery & Sweets': 'Shuddh desi ghee aur taaze ingredients se bana',
-        'Traditional Clothing': 'Paramparik hathkargha aur shuddh sooti vastra',
+        'Street Food': 'Freshly prepared daily with authentic local flavors',
+        'Home Kitchen': 'Clean, wholesome home-cooked meals made fresh daily',
+        'Pickles & Spices': 'Sun-dried traditional recipes with zero preservatives',
+        'Handicrafts & Art': 'Handcrafted locally by skilled neighborhood artisans',
+        'Bakery & Sweets': 'Small-batch homemade sweets with pure ingredients',
+        'Traditional Clothing': 'Authentic handloom weave crafted with heritage care',
       };
 
       const brandNameGenerated = businessName.trim() || defaultBrandByCategory[category];
       const taglineGenerated = defaultTaglineByCategory[category];
-      const snippet = voiceTranscript.trim().slice(0, 140);
-      const storyGenerated = `${ownerName} crafts authentic ${category.toLowerCase()} in ${cityLocation}. "${snippet}${voiceTranscript.length > 140 ? '...' : ''}"`;
+      const cleanedVoice = voiceTranscript.trim();
+      const storyGenerated = `${ownerName} runs ${brandNameGenerated} in ${cityLocation}. ${cleanedVoice}`;
 
-      const aiProducts = buildCategoryCatalog(category, voiceTranscript, uploadedImages);
+      const aiProducts = buildCategoryCatalog(category, cleanedVoice, uploadedImages);
 
       setGeneratedBrand({
         name: brandNameGenerated,
@@ -334,13 +412,14 @@ export const AIStorefrontGenerator: React.FC = () => {
 
       setIsGenerating(false);
       setCurrentStep(4);
-    }, 2800);
+    }, 2400);
   };
 
   // Step 5: Publish Store
   const handlePublishStore = () => {
     if (!generatedBrand) return;
 
+    const fallbackImg = getCategoryFallbackImage(category);
     const storeId = createNewStore(
       {
         name: generatedBrand.name,
@@ -349,10 +428,11 @@ export const AIStorefrontGenerator: React.FC = () => {
         ownerName: ownerName,
         phone: userPhone || '+91 98734 11223',
         location: cityLocation,
-        city: cityLocation.split(',')[1]?.trim() || 'India',
+        city: cityLocation.split(',')[1]?.trim() || cityLocation || 'India',
         story: generatedBrand.story,
-        logoUrl: generatedBrand.products[0].image,
-        bannerUrl: generatedBrand.products[1]?.image || generatedBrand.products[0].image,
+        language: prefLanguage,
+        logoUrl: generatedBrand.products[0]?.image || uploadedImages[0] || fallbackImg,
+        bannerUrl: generatedBrand.products[1]?.image || uploadedImages[1] || uploadedImages[0] || fallbackImg,
       },
       generatedBrand.products.map(p => ({
         name: p.name,
@@ -361,27 +441,29 @@ export const AIStorefrontGenerator: React.FC = () => {
         price: p.price,
         costToProduce: p.cost,
         imageUrl: p.image,
-        category: 'Signature Items',
-        unit: 'serving',
+        category: translateCategory(category, 'en'),
+        unit: category === 'Traditional Clothing' || category === 'Handicrafts & Art' ? 'piece' : 'pack',
         stockQuantity: 30,
         isVeg: true
       }))
     );
 
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
     setPublishedStoreId(storeId);
     setCurrentStep(5);
 
-    // Launch celebratory confetti
     try {
       confetti({
         particleCount: 100,
         spread: 70,
         origin: { y: 0.6 }
       });
-    } catch (e) {}
+    } catch {
+      // ignore
+    }
   };
 
-  const storePublicUrl = publishedStoreId 
+  const storePublicUrl = publishedStoreId
     ? `${window.location.origin}/store/${publishedStoreId}`
     : '';
 
@@ -395,47 +477,58 @@ export const AIStorefrontGenerator: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-4">
-      
       {/* Wizard Header & Progress Bar */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-forest-50 text-forest-800 rounded-full text-xs font-bold border border-forest-200 mb-2">
               <Sparkles className="w-3.5 h-3.5 text-gold-500" />
-              <span>Voice-First AI Store Builder</span>
+              <span>{ui.generator.badge}</span>
             </div>
             <h1 className="font-display font-black text-2xl sm:text-3xl text-forest-950">
-              "Speak Once, Get a Ready-to-Sell Brand"
+              &ldquo;{ui.generator.title}&rdquo;
             </h1>
-            <p className="text-xs sm:text-sm text-charcoal-600">
-              Transform your thela, home kitchen or handmade crafts into a verified digital brand in 5 easy steps.
+            <p className="text-xs sm:text-sm text-charcoal-600 mt-1">
+              {ui.generator.subtitle}
             </p>
           </div>
 
-          <div className="text-xs font-bold px-3 py-1.5 bg-sand-200 text-forest-950 rounded-xl shrink-0 self-start sm:self-auto">
-            Step {currentStep} of 5
+          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+            <div className="text-xs font-bold px-3 py-1.5 bg-sand-200 text-forest-950 rounded-xl">
+              {ui.generator.stepOf} {currentStep} / 5
+            </div>
+            <button
+              type="button"
+              onClick={handleResetDraft}
+              className="p-2 bg-sand-100 hover:bg-sand-200 text-charcoal-600 rounded-xl border border-sand-300 transition"
+              title={ui.generator.resetDraft}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
-        {/* Step Progress Indicators */}
+        {/* Step Progress Indicators (clickable for steps 1..3 or completed steps) */}
         <div className="grid grid-cols-5 gap-2 pt-2">
-          {[
-            '1. Details', 
-            '2. Photos', 
-            '3. Voice Note', 
-            '4. AI Branding', 
-            '5. Publish & QR'
-          ].map((title, idx) => {
+          {ui.generator.steps.map((title, idx) => {
             const stepNum = idx + 1;
             const isDone = currentStep > stepNum;
             const isCurrent = currentStep === stepNum;
+            const canJump =
+              stepNum <= 3 || (stepNum === 4 && generatedBrand !== null);
             return (
-              <div key={idx} className="space-y-1.5">
+              <button
+                key={idx}
+                type="button"
+                disabled={!canJump || currentStep === 5}
+                onClick={() => canJump && setCurrentStep(stepNum)}
+                className="space-y-1.5 text-left disabled:cursor-default"
+              >
                 <div className={`h-2 rounded-full transition-all ${
-                  isDone 
-                    ? 'bg-emerald-600' 
-                    : isCurrent 
-                    ? 'bg-forest-800 ring-2 ring-forest-200' 
+                  isDone
+                    ? 'bg-emerald-600'
+                    : isCurrent
+                    ? 'bg-forest-800 ring-2 ring-forest-200'
                     : 'bg-sand-200'
                 }`} />
                 <div className={`text-[10px] truncate hidden sm:block font-medium ${
@@ -443,35 +536,34 @@ export const AIStorefrontGenerator: React.FC = () => {
                 }`}>
                   {title}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
       </div>
 
-      <DisclaimerBanner 
-        featureName="AI Storefront Generator"
-        backendNeeded="Gemini 1.5 Multimodal Vision API, Whisper / Indic-Bhashini speech-to-text models, and ONDC registry"
+      <DisclaimerBanner
+        featureName={ui.generator.badge}
+        backendNeeded="multimodal vision, speech-to-text, and ONDC registry APIs"
       />
 
       {/* STEP 1: BUSINESS DETAILS */}
       {currentStep === 1 && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-6 animate-fade-in">
           <div>
-            <h2 className="font-bold text-xl text-forest-950">Step 1: Your Business Profile</h2>
-            <p className="text-xs text-charcoal-500 mt-0.5">
-              Tell us basic details. If you don't have a brand name yet, our AI will generate one from your voice!
-            </p>
+            <h2 className="font-bold text-xl text-forest-950">{ui.generator.step1Title}</h2>
+            <p className="text-xs text-charcoal-500 mt-0.5">{ui.generator.step1Sub}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-charcoal-800 block mb-1">
-                Business Name <span className="text-charcoal-400 font-normal">(Optional - AI can generate)</span>
+                {ui.generator.businessNameLabel}{' '}
+                <span className="text-charcoal-400 font-normal">{ui.generator.businessNameOptional}</span>
               </label>
               <input
                 type="text"
-                placeholder="e.g. Sharma Ji Famous Snacks"
+                placeholder={ui.generator.businessNamePlaceholder}
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-sand-50 rounded-xl border border-sand-300 text-xs sm:text-sm font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
@@ -480,12 +572,12 @@ export const AIStorefrontGenerator: React.FC = () => {
 
             <div>
               <label className="text-xs font-bold text-charcoal-800 block mb-1">
-                Owner / Artisan Name*
+                {ui.generator.ownerNameLabel}
               </label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Ram Prasad Sharma"
+                placeholder={ui.generator.ownerNamePlaceholder}
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-sand-50 rounded-xl border border-sand-300 text-xs sm:text-sm font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
@@ -494,29 +586,28 @@ export const AIStorefrontGenerator: React.FC = () => {
 
             <div>
               <label className="text-xs font-bold text-charcoal-800 block mb-1">
-                Business Category*
+                {ui.generator.categoryLabel}
               </label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as BusinessCategory)}
+                onChange={(e) => handleCategoryChange(e.target.value as BusinessCategory)}
                 className="w-full px-3.5 py-2.5 bg-sand-50 rounded-xl border border-sand-300 text-xs sm:text-sm font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
               >
-                <option value="Street Food">Street Food (Thela / Food Cart)</option>
-                <option value="Home Kitchen">Home Kitchen (Tiffin / Thali / Cloud)</option>
-                <option value="Pickles & Spices">Pickles, Spices & Papads</option>
-                <option value="Handicrafts & Art">Handicrafts & Art (Artisans / SHG)</option>
-                <option value="Bakery & Sweets">Bakery & Traditional Mithai</option>
-                <option value="Traditional Clothing">Traditional Clothing & Handloom</option>
+                {(['Street Food', 'Home Kitchen', 'Pickles & Spices', 'Handicrafts & Art', 'Bakery & Sweets', 'Traditional Clothing'] as BusinessCategory[]).map(cat => (
+                  <option key={cat} value={cat}>
+                    {translateCategory(cat, userLanguage)}
+                  </option>
+                ))}
               </select>
             </div>
 
             <div>
               <label className="text-xs font-bold text-charcoal-800 block mb-1">
-                Location & Market*
+                {ui.generator.locationLabel}
               </label>
               <input
                 type="text"
-                placeholder="e.g. Chandni Chowk, Delhi"
+                placeholder={ui.generator.locationPlaceholder}
                 value={cityLocation}
                 onChange={(e) => setCityLocation(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-sand-50 rounded-xl border border-sand-300 text-xs sm:text-sm font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
@@ -526,13 +617,13 @@ export const AIStorefrontGenerator: React.FC = () => {
 
           <div>
             <label className="text-xs font-bold text-charcoal-800 block mb-2">
-              Preferred Language for Voice & Customer Storefront
+              {ui.generator.prefLangLabel}
             </label>
             <div className="flex flex-wrap gap-2">
               {[
-                { code: 'hi', label: 'हिन्दी (Hindi)' },
                 { code: 'en', label: 'English' },
-                { code: 'hinglish', label: 'Hinglish (Mix)' },
+                { code: 'hi', label: 'हिन्दी (Hindi)' },
+                { code: 'hinglish', label: 'Hinglish' },
                 { code: 'mr', label: 'मराठी (Marathi)' },
                 { code: 'ta', label: 'தமிழ் (Tamil)' },
               ].map(lang => (
@@ -557,53 +648,57 @@ export const AIStorefrontGenerator: React.FC = () => {
               onClick={() => setCurrentStep(2)}
               className="px-6 py-3 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition"
             >
-              <span>Continue to Photos (Step 2)</span>
+              <span>{ui.generator.continueStep2}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 2: PRODUCT UPLOADS */}
+      {/* STEP 2: BUSINESS-SPECIFIC PHOTOS & SAVED IMAGES */}
       {currentStep === 2 && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-6 animate-fade-in">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-bold text-xl text-forest-950">Step 2: Upload 3–5 Product Photos</h2>
+              <h2 className="font-bold text-xl text-forest-950">{ui.generator.step2Title}</h2>
               <p className="text-xs text-charcoal-500 mt-0.5">
-                Our Multimodal Vision AI will examine your photos to suggest dish names and descriptions.
+                {ui.generator.step2Sub} ({translateCategory(category, userLanguage)})
               </p>
             </div>
             <span className="text-xs font-bold px-2.5 py-1 bg-forest-50 text-forest-800 rounded-lg border border-forest-200">
-              {uploadedImages.length} / 5 photos selected
+              {uploadedImages.length} / 5 {ui.generator.photosSelected}
             </span>
           </div>
 
           {/* Photo Previews */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {uploadedImages.map((img, idx) => (
-              <div key={idx} className="relative group rounded-2xl overflow-hidden border border-sand-300 aspect-square shadow-sm">
-                <img src={img} alt={`Product ${idx + 1}`} className="w-full h-full object-cover" />
+              <div key={idx} className="relative group rounded-2xl overflow-hidden border border-sand-300 aspect-square shadow-sm bg-sand-100">
+                <img
+                  src={img}
+                  alt={`Product ${idx + 1}`}
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = categoryFallback; }}
+                  className="w-full h-full object-cover"
+                />
                 <button
                   type="button"
                   onClick={() => removeImage(idx)}
                   className="absolute top-1.5 right-1.5 p-1 bg-red-600 text-white rounded-lg opacity-90 hover:opacity-100 transition shadow"
-                  title="Remove image"
+                  title={ui.common.delete}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
                 <div className="absolute bottom-1 left-1.5 px-1.5 py-0.5 bg-black/60 rounded text-[9px] text-white font-mono">
-                  Photo #{idx + 1}
+                  #{idx + 1}
                 </div>
               </div>
             ))}
 
-            {/* Empty upload slot */}
             {uploadedImages.length < 5 && (
               <label className="border-2 border-dashed border-sand-300 hover:border-forest-600 rounded-2xl aspect-square flex flex-col items-center justify-center p-2 text-center cursor-pointer bg-sand-50 hover:bg-forest-50/50 transition">
                 <Upload className="w-6 h-6 text-forest-700 mb-1" />
-                <span className="text-[11px] font-bold text-forest-900">Upload Photo</span>
-                <span className="text-[9px] text-charcoal-400">or click below preset</span>
+                <span className="text-[11px] font-bold text-forest-900">{ui.generator.uploadPhoto}</span>
+                <span className="text-[9px] text-charcoal-400">{ui.generator.orClickPreset}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -615,17 +710,46 @@ export const AIStorefrontGenerator: React.FC = () => {
             )}
           </div>
 
-          {/* Preset Photos for 1-Click Convenience */}
-          <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 space-y-2">
+          {/* Previously Saved Images for this business category */}
+          {previouslySavedCategoryImages.length > 0 && (
+            <div className="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-2.5">
+              <div className="text-xs font-bold text-forest-900 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{ui.generator.savedImagesHeading}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {previouslySavedCategoryImages.map((savedUrl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => addPresetImage(savedUrl)}
+                    disabled={uploadedImages.includes(savedUrl) || uploadedImages.length >= 5}
+                    className="p-1 bg-white rounded-xl border border-emerald-200 disabled:opacity-45 hover:border-forest-600 transition flex items-center gap-2 pr-2.5"
+                  >
+                    <img
+                      src={savedUrl}
+                      alt="Saved"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = categoryFallback; }}
+                      className="w-8 h-8 rounded-lg object-cover"
+                    />
+                    <span className="text-[11px] font-semibold text-forest-900">+ {ui.common.add}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Category-Matched Sample Photos */}
+          <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 space-y-2.5">
             <div className="text-xs font-bold text-forest-900 flex items-center gap-1.5">
               <Lightbulb className="w-3.5 h-3.5 text-gold-500" />
-              <span>Don't have photos handy? Click any authentic Indian demo dish to add:</span>
+              <span>{ui.generator.categoryPresetsHeading} {translateCategory(category, userLanguage)}:</span>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {samplePhotoPresets.map((preset, idx) => (
+              {categoryPresets.map((preset) => (
                 <button
-                  key={idx}
+                  key={preset.id}
                   type="button"
                   onClick={() => addPresetImage(preset.url)}
                   disabled={uploadedImages.includes(preset.url) || uploadedImages.length >= 5}
@@ -644,7 +768,7 @@ export const AIStorefrontGenerator: React.FC = () => {
               className="px-4 py-2.5 rounded-xl border border-sand-300 text-xs font-semibold text-charcoal-600 hover:bg-sand-100 transition flex items-center gap-1"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back</span>
+              <span>{ui.common.back}</span>
             </button>
 
             <button
@@ -652,26 +776,25 @@ export const AIStorefrontGenerator: React.FC = () => {
               disabled={uploadedImages.length === 0}
               className="px-6 py-3 bg-forest-800 hover:bg-forest-900 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition"
             >
-              <span>Continue to Voice Recording (Step 3)</span>
+              <span>{ui.generator.continueStep3}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 3: VOICE ONBOARDING */}
+      {/* STEP 3: VOICE ONBOARDING (Persisted across steps & revisit) */}
       {currentStep === 3 && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-6 animate-fade-in">
           <div>
-            <h2 className="font-bold text-xl text-forest-950">Step 3: Voice Onboarding</h2>
-            <p className="text-xs text-charcoal-500 mt-0.5">
-              Press the microphone and speak in Hindi or English, or use the 1-click simulated voice notes below.
-            </p>
+            <h2 className="font-bold text-xl text-forest-950">{ui.generator.step3Title}</h2>
+            <p className="text-xs text-charcoal-500 mt-0.5">{ui.generator.step3Sub}</p>
           </div>
 
           <VoiceRecorder
             value={voiceTranscript}
             onTranscriptChange={(text) => setVoiceTranscript(text)}
+            category={category}
             speechLang={prefLanguage === 'en' ? 'en-IN' : prefLanguage === 'mr' ? 'mr-IN' : prefLanguage === 'ta' ? 'ta-IN' : 'hi-IN'}
           />
 
@@ -681,16 +804,16 @@ export const AIStorefrontGenerator: React.FC = () => {
               className="px-4 py-2.5 rounded-xl border border-sand-300 text-xs font-semibold text-charcoal-600 hover:bg-sand-100 transition flex items-center gap-1"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back</span>
+              <span>{ui.common.back}</span>
             </button>
 
             <button
               onClick={triggerAIGeneration}
               disabled={!voiceTranscript.trim() || isGenerating}
-              className="px-7 py-3.5 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-premium hover:shadow-glow transition transform active:scale-95"
+              className="px-7 py-3.5 bg-forest-800 hover:bg-forest-900 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-premium hover:shadow-glow transition transform active:scale-95"
             >
               <Sparkles className="w-4 h-4 text-gold-300" />
-              <span>{isGenerating ? 'AI Generating Brand...' : 'Generate My Brand with AI ✨'}</span>
+              <span>{isGenerating ? ui.generator.generatingBtn : ui.generator.generateBtn}</span>
             </button>
           </div>
         </div>
@@ -699,7 +822,6 @@ export const AIStorefrontGenerator: React.FC = () => {
       {/* STEP 4: AI BRAND GENERATION PREVIEW */}
       {(currentStep === 4 || isGenerating) && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-6 animate-fade-in">
-          
           {isGenerating ? (
             <div className="py-12 text-center space-y-6">
               <div className="w-20 h-20 rounded-full bg-forest-50 border-4 border-forest-200 flex items-center justify-center mx-auto text-forest-800 animate-spin">
@@ -708,21 +830,19 @@ export const AIStorefrontGenerator: React.FC = () => {
 
               <div className="space-y-2 max-w-md mx-auto">
                 <h3 className="text-xl font-extrabold text-forest-950">
-                  Synthesizing Your Digital Brand Identity...
+                  {ui.generator.synthesizingTitle}
                 </h3>
                 <div className="space-y-2 text-xs font-medium text-charcoal-600">
-                  <div className={`p-2 rounded-xl transition ${aiGenerationStage >= 1 ? 'bg-forest-50 text-forest-900 font-bold' : 'opacity-40'}`}>
-                    1. Analyzing voice acoustic tone and extracting menu items...
-                  </div>
-                  <div className={`p-2 rounded-xl transition ${aiGenerationStage >= 2 ? 'bg-forest-50 text-forest-900 font-bold' : 'opacity-40'}`}>
-                    2. Examining uploaded food photos with Multimodal Vision...
-                  </div>
-                  <div className={`p-2 rounded-xl transition ${aiGenerationStage >= 3 ? 'bg-forest-50 text-forest-900 font-bold' : 'opacity-40'}`}>
-                    3. Drafting bilingual descriptions in Hindi and English...
-                  </div>
-                  <div className={`p-2 rounded-xl transition ${aiGenerationStage >= 4 ? 'bg-forest-50 text-forest-900 font-bold' : 'opacity-40'}`}>
-                    4. Computing suggested margins, pricing benchmarks, and labels...
-                  </div>
+                  {ui.generator.stages.map((stageText, idx) => (
+                    <div
+                      key={idx}
+                      className={`p-2 rounded-xl transition ${
+                        aiGenerationStage >= idx + 1 ? 'bg-forest-50 text-forest-900 font-bold' : 'opacity-40'
+                      }`}
+                    >
+                      {stageText}
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -731,7 +851,7 @@ export const AIStorefrontGenerator: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-sand-200 pb-4">
                 <div className="flex-1 space-y-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                    AI Brand Identity Generated (Editable)
+                    {ui.generator.aiGeneratedBadge}
                   </span>
                   <input
                     type="text"
@@ -753,14 +873,14 @@ export const AIStorefrontGenerator: React.FC = () => {
                     className="px-3 py-1.5 bg-sand-100 hover:bg-sand-200 text-charcoal-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Regenerate</span>
+                    <span>{ui.generator.regenerate}</span>
                   </button>
                 </div>
               </div>
 
               {/* Story */}
               <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 text-xs text-charcoal-700 leading-relaxed space-y-1.5">
-                <span className="font-bold text-forest-900 block">Generated Vendor Story (You can refine):</span>
+                <span className="font-bold text-forest-900 block">{ui.generator.storyLabel}</span>
                 <textarea
                   rows={2}
                   value={generatedBrand.story}
@@ -772,14 +892,19 @@ export const AIStorefrontGenerator: React.FC = () => {
               {/* Generated Products Catalog Preview */}
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-forest-950">
-                  AI-Extracted Catalog, Descriptions & Fair Pricing
+                  {ui.generator.catalogHeading}
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {generatedBrand.products.map((item, idx) => (
                     <div key={idx} className="bg-sand-50 rounded-2xl border border-sand-200 overflow-hidden shadow-xs flex flex-col justify-between">
-                      <div className="relative h-32">
-                        <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                      <div className="relative h-32 bg-sand-200">
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).src = categoryFallback; }}
+                          className="w-full h-full object-cover"
+                        />
                         <span className="absolute top-2 right-2 px-2 py-0.5 bg-gold-400 text-forest-950 text-[10px] font-extrabold rounded-md shadow">
                           {item.label}
                         </span>
@@ -803,7 +928,7 @@ export const AIStorefrontGenerator: React.FC = () => {
 
                         <div className="pt-2 border-t border-sand-200 flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-[10px] text-charcoal-400 block">Selling Price (₹):</span>
+                            <span className="text-[10px] text-charcoal-400 block">{ui.generator.suggestedPriceLabel}</span>
                             <input
                               type="number"
                               min={1}
@@ -818,7 +943,7 @@ export const AIStorefrontGenerator: React.FC = () => {
                             />
                           </div>
                           <div className="text-right">
-                            <span className="text-[10px] text-charcoal-400 block">Est. Profit:</span>
+                            <span className="text-[10px] text-charcoal-400 block">{ui.generator.estProfitLabel}</span>
                             <span className="text-xs font-bold text-emerald-700">
                               +₹{item.price - item.cost} ({Math.round(((item.price - item.cost) / item.price) * 100)}%)
                             </span>
@@ -836,7 +961,7 @@ export const AIStorefrontGenerator: React.FC = () => {
                   className="px-4 py-2.5 rounded-xl border border-sand-300 text-xs font-semibold text-charcoal-600 hover:bg-sand-100 transition flex items-center gap-1"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Adjust Voice</span>
+                  <span>{ui.generator.adjustVoiceBtn}</span>
                 </button>
 
                 <button
@@ -844,54 +969,48 @@ export const AIStorefrontGenerator: React.FC = () => {
                   className="px-7 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition"
                 >
                   <CheckCircle2 className="w-4 h-4 text-gold-300" />
-                  <span>Publish Store & Generate QR Standee</span>
+                  <span>{ui.generator.publishBtn}</span>
                 </button>
               </div>
             </>
           )}
-
         </div>
       )}
 
       {/* STEP 5: STORE PUBLISHED & QR GENERATED */}
       {currentStep === 5 && publishedStoreId && (
         <div className="bg-white rounded-3xl p-6 sm:p-10 border border-sand-200 shadow-premium text-center space-y-6 animate-fade-in">
-          
           <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
             <CheckCircle2 className="w-10 h-10" />
           </div>
 
           <div className="space-y-2 max-w-md mx-auto">
             <h2 className="font-display font-black text-2xl sm:text-3xl text-forest-950">
-              Mubarak Ho! Your Digital Store is Live! 🎉
+              {ui.generator.liveTitle}
             </h2>
-            <p className="text-xs sm:text-sm text-charcoal-600">
-              Customers can now scan your QR code or click your link to order directly on WhatsApp.
-            </p>
+            <p className="text-xs sm:text-sm text-charcoal-600">{ui.generator.liveSub}</p>
           </div>
 
-          {/* Generated QR Standee Preview Box */}
           <div className="p-6 bg-sand-50 rounded-3xl border-2 border-forest-300 inline-block shadow-soft">
-            <QRCodeSVG 
+            <QRCodeSVG
               value={storePublicUrl}
               size={180}
               level="H"
               includeMargin={true}
             />
             <div className="mt-2 text-xs font-black text-forest-900 uppercase tracking-wider">
-              Scan to Order & Pay
+              {ui.generator.scanToOrderPay}
             </div>
             <div className="text-[10px] text-charcoal-500 font-mono mt-0.5">
-              Powered by Ghar Bazaar
+              {ui.generator.poweredBy}
             </div>
           </div>
 
-          {/* Copyable Store URL */}
           <div className="max-w-md mx-auto flex items-center bg-sand-100 rounded-xl p-1.5 border border-sand-300">
-            <input 
-              type="text" 
-              readOnly 
-              value={storePublicUrl} 
+            <input
+              type="text"
+              readOnly
+              value={storePublicUrl}
               className="bg-transparent text-xs text-charcoal-700 px-2 flex-1 focus:outline-none truncate font-mono"
             />
             <button
@@ -899,32 +1018,29 @@ export const AIStorefrontGenerator: React.FC = () => {
               className="px-3.5 py-1.5 bg-forest-800 hover:bg-forest-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5 text-gold-300" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedLink ? 'Copied!' : 'Copy Link'}</span>
+              <span>{copiedLink ? ui.common.copied : ui.generator.copyLink}</span>
             </button>
           </div>
 
-          {/* Final Action Buttons */}
           <div className="max-w-md mx-auto grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             <button
               onClick={() => navigate(`/store/${publishedStoreId}`)}
               className="py-3 px-4 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md transition"
             >
               <ExternalLink className="w-4 h-4 text-gold-300" />
-              <span>Open Public Storefront</span>
+              <span>{ui.generator.openPublicStore}</span>
             </button>
 
             <button
               onClick={() => navigate('/dashboard')}
               className="py-3 px-4 bg-sand-200 hover:bg-sand-300 text-forest-950 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition"
             >
-              <span>Go to Vendor Dashboard</span>
+              <span>{ui.generator.goToVendorDash}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
-
         </div>
       )}
-
     </div>
   );
 };

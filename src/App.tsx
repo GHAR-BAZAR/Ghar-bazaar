@@ -9,6 +9,7 @@ import { DashboardLayout } from './components/dashboard/DashboardLayout';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
 import { VendorDashboard } from './pages/VendorDashboard';
+import { CustomerDashboard } from './pages/CustomerDashboard';
 import { AIStorefrontGenerator } from './pages/AIStorefrontGenerator';
 import { DigitalStorefront } from './pages/DigitalStorefront';
 import { InventoryPage } from './pages/InventoryPage';
@@ -26,7 +27,7 @@ export function App() {
       <BrowserRouter>
         <div className="min-h-screen flex flex-col khadi-blur-bg text-charcoal">
           <Navbar />
-          
+
           <div className="flex-1">
             <Routes>
               {/* Public Marketing & Discovery */}
@@ -37,8 +38,9 @@ export function App() {
               {/* Public Customer Storefront */}
               <Route path="/store/:storeId" element={<DigitalStorefront />} />
 
-              {/* Vendor & Operations Workspace (Dashboard Layout) */}
+              {/* Role-Specific Dashboards & Workspaces */}
               <Route path="/dashboard" element={<DashboardLayout><VendorDashboard /></DashboardLayout>} />
+              <Route path="/customer" element={<DashboardLayout><CustomerDashboard /></DashboardLayout>} />
               <Route path="/generator" element={<DashboardLayout><AIStorefrontGenerator /></DashboardLayout>} />
               <Route path="/inventory" element={<DashboardLayout><InventoryPage /></DashboardLayout>} />
               <Route path="/pricing" element={<DashboardLayout><PricingAssistant /></DashboardLayout>} />

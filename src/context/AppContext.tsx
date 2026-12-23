@@ -1,29 +1,34 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { 
-  Store, 
-  Product, 
-  Order, 
-  Transaction, 
-  Review, 
-  SHGMember, 
-  SHGGroup, 
-  UserRole, 
-  Language, 
-  CartItem, 
+import {
+  Store,
+  Product,
+  Order,
+  Transaction,
+  Review,
+  SHGMember,
+  SHGGroup,
+  UserRole,
+  Language,
+  CartItem,
   ProductStatus,
   OrderItem,
   OrderMode,
   StoreReport
 } from '../types';
-import { 
-  INITIAL_STORES, 
-  INITIAL_PRODUCTS, 
-  INITIAL_ORDERS, 
-  INITIAL_TRANSACTIONS, 
-  INITIAL_REVIEWS, 
-  INITIAL_SHG_GROUP, 
-  INITIAL_SHG_MEMBERS 
+import {
+  INITIAL_STORES,
+  INITIAL_PRODUCTS,
+  INITIAL_ORDERS,
+  INITIAL_TRANSACTIONS,
+  INITIAL_REVIEWS,
+  INITIAL_SHG_GROUP,
+  INITIAL_SHG_MEMBERS
 } from '../data/mockData';
+import {
+  getCategoryFallbackImage,
+  getCategoryHeroMedia,
+  persistSavedImagesForCategory
+} from '../utils/categoryMedia';
 
 interface AppContextType {
   stores: Store[];
@@ -39,6 +44,8 @@ interface AppContextType {
   reviews: Review[];
   currentStoreReviews: Review[];
   reports: StoreReport[];
+  favoriteStoreIds: string[];
+  toggleFavoriteStore: (storeId: string) => void;
   shgGroup: SHGGroup;
   shgMembers: SHGMember[];
   userRole: UserRole;
@@ -79,6 +86,7 @@ interface AppContextType {
     customerPhone?: string;
     note: string;
     items?: OrderItem[];
+    deliveryType?: 'Pickup' | 'Home Delivery';
     orderMode?: OrderMode;
     scheduledSlot?: string;
     status?: Order['status'];
@@ -114,7 +122,8 @@ const STORAGE_KEYS = {
   LANGUAGE: 'gharbazaar_language_v1',
   AUTH: 'gharbazaar_auth_v1',
   CART: 'gharbazaar_cart_v1',
-  REPORTS: 'gharbazaar_reports_v1'
+  REPORTS: 'gharbazaar_reports_v1',
+  FAVORITES: 'gharbazaar_favorites_v1'
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -172,13 +181,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [userLanguage, setUserLanguageState] = useState<Language>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.LANGUAGE) || localStorage.getItem('zenx_language_v1');
-    return (saved as Language) || 'hi';
+    return (saved as Language) || 'en';
   });
 
   // Auth
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.AUTH) || localStorage.getItem('zenx_auth_v1');
-    return saved ? JSON.parse(saved).isAuthenticated : true; // default true for immediate investor demo ease
+    return saved ? JSON.parse(saved).isAuthenticated : true;
   });
 
   const [userPhone, setUserPhone] = useState<string>(() => {
@@ -196,6 +205,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [reports, setReports] = useState<StoreReport[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.REPORTS);
     return saved ? JSON.parse(saved) : [];
+  });
+
+  // Saved Favorite Stores for Customer
+  const [favoriteStoreIds, setFavoriteStoreIds] = useState<string[]>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.FAVORITES);
+    return saved ? JSON.parse(saved) : ['maa-ki-rasoi', 'sakhi-crafts'];
   });
 
   // Persistence effects
@@ -237,6 +252,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.LANGUAGE, userLanguage);
+    document.documentElement.lang = userLanguage === 'hinglish' ? 'en-IN' : userLanguage;
   }, [userLanguage]);
 
   useEffect(() => {
@@ -251,12 +267,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(reports));
   }, [reports]);
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favoriteStoreIds));
+  }, [favoriteStoreIds]);
+
   // Derived
   const currentStore = stores.find(s => s.id === currentStoreId) || stores[0];
-  const currentStoreProducts = products.filter(p => p.storeId === currentStoreId);
-  const currentStoreReviews = reviews.filter(r => r.storeId === currentStoreId);
-  const currentStoreOrders = orders.filter(o => o.storeId === currentStoreId);
-  const currentStoreTransactions = transactions.filter(t => t.storeId === currentStoreId);
+  const currentStoreProducts = products.filter(p => p.storeId === currentStore.id);
+  const currentStoreReviews = reviews.filter(r => r.storeId === currentStore.id);
+  const currentStoreOrders = orders.filter(o => o.storeId === currentStore.id);
+  const currentStoreTransactions = transactions.filter(t => t.storeId === currentStore.id);
 
   const cartTotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
@@ -268,6 +288,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setUserRole = (role: UserRole) => {
     setUserRoleState(role);
+    if (role === 'shg_member') {
+      const shgStore = stores.find(s => s.isSHG);
+      if (shgStore && currentStoreId !== shgStore.id) {
+        setCurrentStoreIdState(shgStore.id);
+      }
+    } else if (role === 'vendor') {
+      const active = stores.find(s => s.id === currentStoreId);
+      if (active?.isSHG) {
+        const vendorStore = stores.find(s => !s.isSHG);
+        if (vendorStore) {
+          setCurrentStoreIdState(vendorStore.id);
+        }
+      }
+    }
   };
 
   const setUserLanguage = (lang: Language) => {
@@ -277,11 +311,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const login = (phone: string, role: UserRole = 'vendor') => {
     setIsAuthenticated(true);
     setUserPhone(phone);
-    setUserRoleState(role);
+    setUserRole(role);
   };
 
   const logout = () => {
     setIsAuthenticated(false);
+  };
+
+  const toggleFavoriteStore = (storeId: string) => {
+    setFavoriteStoreIds(prev =>
+      prev.includes(storeId) ? prev.filter(id => id !== storeId) : [storeId, ...prev]
+    );
   };
 
   // Cart operations
@@ -317,6 +357,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Product CRUD
   const addProduct = (productData: Omit<Product, 'id'>): Product => {
+    const storeCat = stores.find(s => s.id === productData.storeId)?.category || currentStore.category;
+    if (productData.imageUrl) {
+      persistSavedImagesForCategory(storeCat, [productData.imageUrl]);
+    }
     const newProduct: Product = {
       ...productData,
       id: `prod-${Date.now()}`
@@ -347,28 +391,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)+/g, '') + `-${Date.now().toString().slice(-4)}`;
 
+    const category = storeData.category || 'Home Kitchen';
+    const heroMedia = getCategoryHeroMedia(category);
+    const fallbackImg = getCategoryFallbackImage(category);
+
     const newStore: Store = {
       id: storeId,
-      name: storeData.name || 'Mera Naya Brand',
-      tagline: storeData.tagline || 'Taaza aur Shuddh',
-      category: storeData.category || 'Home Kitchen',
-      ownerName: storeData.ownerName || 'Vyapaari',
+      name: storeData.name || 'My Digital Store',
+      tagline: storeData.tagline || 'Fresh & Authentic',
+      category,
+      ownerName: storeData.ownerName || 'Artisan Seller',
       phone: storeData.phone || userPhone || '+91 98000 00000',
       location: storeData.location || 'Local Market',
       city: storeData.city || 'India',
-      logoUrl: storeData.logoUrl || 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=300&auto=format&fit=crop&q=80',
-      bannerUrl: storeData.bannerUrl || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=1200&auto=format&fit=crop&q=80',
-      story: storeData.story || 'Hum taaza aur swadisht utpaad banate hain pure pyaar aur vishwas ke saath.',
+      logoUrl: storeData.logoUrl || heroMedia.logoUrl,
+      bannerUrl: storeData.bannerUrl || heroMedia.bannerUrl,
+      story: storeData.story || 'Handcrafted with authentic ingredients and care.',
       hygieneCertified: true,
       upiId: `${storeId.replace(/-/g, '')}@upi`,
       rating: 5.0,
       reviewCount: 1,
       establishedYear: new Date().getFullYear(),
-      language: userLanguage,
+      language: storeData.language || userLanguage,
       ondcEnabled: true,
       distanceKm: 1.4,
       preOrderEnabled: true,
       subscriptionPlans: ['Weekly Pack', 'Monthly Tiffin'],
+      isSHG: storeData.isSHG,
+      shgGroupName: storeData.shgGroupName,
     };
 
     const newCreatedProducts: Product[] = initialProducts.map((p, idx) => ({
@@ -380,7 +430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       price: p.price || 99,
       unit: p.unit || 'piece',
       category: p.category || 'Specialties',
-      imageUrl: p.imageUrl || 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&auto=format&fit=crop&q=80',
+      imageUrl: p.imageUrl || fallbackImg,
       status: 'available',
       stockQuantity: p.stockQuantity || 20,
       isVeg: p.isVeg !== undefined ? p.isVeg : true,
@@ -389,17 +439,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       tags: ['New Launch', 'Fresh']
     }));
 
+    const imagesToSave = [
+      newStore.logoUrl,
+      newStore.bannerUrl,
+      ...newCreatedProducts.map(p => p.imageUrl),
+    ].filter(Boolean);
+    persistSavedImagesForCategory(category, imagesToSave);
+
     setStores(prev => [newStore, ...prev]);
     setProducts(prev => [...newCreatedProducts, ...prev]);
     setCurrentStoreIdState(storeId);
 
-    // Add a welcome review
     const welcomeReview: Review = {
       id: `rev-${Date.now()}`,
       storeId: storeId,
       customerName: 'First Loyal Customer',
       rating: 5,
-      comment: 'Congratulations on taking your business digital! The food is so delicious and authentic.',
+      comment: 'Wonderful quality and authentic local craftsmanship!',
       date: 'Just now',
       verifiedOrder: true
     };
@@ -427,6 +483,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     customerPhone?: string;
     note: string;
     items?: OrderItem[];
+    deliveryType?: 'Pickup' | 'Home Delivery';
     orderMode?: OrderMode;
     scheduledSlot?: string;
     status?: Order['status'];
@@ -457,7 +514,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         paymentStatus: 'Paid',
         status: data.status || 'Received',
         createdAt: 'Just now',
-        deliveryType: 'Pickup',
+        deliveryType: data.deliveryType || 'Pickup',
         orderMode: data.orderMode || 'Instant',
         scheduledSlot: data.scheduledSlot,
       };
@@ -552,6 +609,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTransactions(INITIAL_TRANSACTIONS);
     setReviews(INITIAL_REVIEWS);
     setReports([]);
+    setFavoriteStoreIds(['maa-ki-rasoi', 'sakhi-crafts']);
     setShgGroup(INITIAL_SHG_GROUP);
     setShgMembers(INITIAL_SHG_MEMBERS);
     setCart([]);
@@ -574,6 +632,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reviews,
         currentStoreReviews,
         reports,
+        favoriteStoreIds,
+        toggleFavoriteStore,
         shgGroup,
         shgMembers,
         userRole,

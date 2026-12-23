@@ -16,57 +16,42 @@ import {
   Heart
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { getUI } from '../utils/i18n';
+import { BusinessCategory } from '../types';
+import { getUI, translateCategory } from '../utils/i18n';
 
 export const LandingPage: React.FC = () => {
-  const { userLanguage } = useApp();
+  const { userLanguage, setUserRole } = useApp();
   const ui = getUI(userLanguage);
 
-  const allCategories = [
-    {
-      name: 'Traditional Clothing',
-      subtitle: 'Handloom Sarees & Stoles',
-      img: '/images/clothing.jpg',
-      fallback: '/images/clothing-arch.jpg',
-    },
-    {
-      name: 'Handicrafts & Art',
-      subtitle: 'Clay Pottery & Decor',
-      img: '/images/pottery.jpg',
-      fallback: '/images/pottery.jpg',
-    },
-    {
-      name: 'Pickles & Spices',
-      subtitle: 'Sun-Dried Masalas & Achar',
-      img: '/images/spices.jpg',
-      fallback: '/images/spices.jpg',
-    },
-    {
-      name: 'Home Kitchen',
-      subtitle: 'Fresh Daily Thalis',
-      img: '/images/kitchen.jpg',
-      fallback: '/images/kitchen.jpg',
-    },
-    {
-      name: 'Street Food',
-      subtitle: 'Chaat, Samosa & Chai',
-      img: '/images/street.jpg',
-      fallback: '/images/street.jpg',
-    },
-    {
-      name: 'Bakery & Sweets',
-      subtitle: 'Desi Ghee Mithai & Bakes',
-      img: 'https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?w=1200&auto=format&fit=crop&q=85',
-      fallback: '/images/sweets.jpg',
-    },
+  const allCategories: Array<{
+    name: BusinessCategory;
+    img: string;
+    fallback: string;
+  }> = [
+    { name: 'Traditional Clothing', img: '/images/clothing.jpg', fallback: '/images/clothing-arch.jpg' },
+    { name: 'Handicrafts & Art', img: '/images/pottery.jpg', fallback: '/images/pottery.jpg' },
+    { name: 'Pickles & Spices', img: '/images/spices.jpg', fallback: '/images/spices.jpg' },
+    { name: 'Home Kitchen', img: '/images/kitchen.jpg', fallback: '/images/kitchen.jpg' },
+    { name: 'Street Food', img: '/images/street.jpg', fallback: '/images/street.jpg' },
+    { name: 'Bakery & Sweets', img: '/images/sweets.jpg', fallback: '/images/sweets.jpg' },
+  ];
+
+  const stepIcons = [ShoppingBag, Mic, Sparkles, QrCode];
+  const featureConfig = [
+    { icon: Sparkles, link: '/generator' },
+    { icon: Mic, link: '/generator' },
+    { icon: ShoppingBag, link: '/inventory' },
+    { icon: Calculator, link: '/pricing' },
+    { icon: TrendingUp, link: '/sales' },
+    { icon: Users2, link: '/shg' },
+    { icon: Star, link: '/reviews' },
+    { icon: ShieldCheck, link: '/guidance' },
   ];
 
   return (
     <div className="space-y-20 pb-16">
-
-      {/* 1. HERO SECTION — Jharokha Courtyard & Mandala + All 6 Home-Business Categories */}
+      {/* 1. HERO SECTION */}
       <section className="relative overflow-hidden bg-sand-100 border-b border-sand-300">
-        {/* Jharokha Architectural Colonnade + Subtle Concentric Terracotta Mandala */}
         <div className="absolute inset-0 pointer-events-none opacity-65">
           <svg
             viewBox="0 0 1440 540"
@@ -93,25 +78,24 @@ export const LandingPage: React.FC = () => {
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-
-            {/* Left Content — Original Copy, CTAs & Trust Indicators */}
+            {/* Left Content */}
             <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-terracotta-500 text-sand-100 text-xs font-bold tracking-wide shadow-sm">
                 <Sparkles className="w-4 h-4 text-gold-200" />
-                <span>{ui.heroBadge}</span>
+                <span>{ui.landing.heroBadge}</span>
               </div>
 
               <h1 className="font-editorial font-bold text-4xl sm:text-5xl lg:text-6xl text-forest-800 tracking-tight leading-[1.08]">
-                {ui.heroTitleStart} <br className="hidden sm:inline" />
+                {ui.landing.heroTitleStart} <br className="hidden sm:inline" />
                 <span className="text-terracotta-500">
-                  {ui.heroTitleHighlight}
+                  {ui.landing.heroTitleHighlight}
                 </span>
               </h1>
 
               <p className="text-base sm:text-lg text-charcoal-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
-                {ui.heroSub}
+                {ui.landing.heroSub}
                 <span className="font-semibold text-forest-800 ml-1.5">
-                  &ldquo;{ui.tagline}&rdquo;
+                  &ldquo;{ui.common.tagline}&rdquo;
                 </span>
               </p>
 
@@ -122,7 +106,7 @@ export const LandingPage: React.FC = () => {
                   className="w-full sm:w-auto px-7 py-4 bg-terracotta-500 hover:bg-terracotta-600 text-sand-100 rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-glow transition-all transform hover:-translate-y-0.5 group"
                 >
                   <Sparkles className="w-5 h-5 text-gold-200 group-hover:rotate-12 transition-transform" />
-                  <span>{ui.heroCtaPrimary}</span>
+                  <span>{ui.landing.heroCtaPrimary}</span>
                   <ArrowRight className="w-4 h-4 text-gold-200" />
                 </Link>
 
@@ -131,28 +115,28 @@ export const LandingPage: React.FC = () => {
                   className="w-full sm:w-auto px-6 py-4 bg-[#FFFCF6] hover:bg-sand-200 text-forest-800 border-2 border-forest-800 rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition shadow-soft"
                 >
                   <Store className="w-5 h-5 text-terracotta-500" />
-                  <span>{ui.heroCtaSecondary}</span>
+                  <span>{ui.landing.heroCtaSecondary}</span>
                 </Link>
               </div>
 
               {/* Trust Indicators */}
               <div className="pt-5 grid grid-cols-3 gap-4 border-t border-sand-300 text-left max-w-xl mx-auto lg:mx-0">
                 <div>
-                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">3 Mins</div>
-                  <div className="text-xs text-charcoal-600 font-medium">From Voice to Storefront</div>
+                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">{ui.landing.stat1Val}</div>
+                  <div className="text-xs text-charcoal-600 font-medium">{ui.landing.stat1Label}</div>
                 </div>
                 <div>
-                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">0%</div>
-                  <div className="text-xs text-charcoal-600 font-medium">Platform Commission</div>
+                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">{ui.landing.stat2Val}</div>
+                  <div className="text-xs text-charcoal-600 font-medium">{ui.landing.stat2Label}</div>
                 </div>
                 <div>
-                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">₹0</div>
-                  <div className="text-xs text-charcoal-600 font-medium">Setup Cost for Vendors</div>
+                  <div className="font-black text-xl sm:text-2xl text-terracotta-500">{ui.landing.stat3Val}</div>
+                  <div className="text-xs text-charcoal-600 font-medium">{ui.landing.stat3Label}</div>
                 </div>
               </div>
             </div>
 
-            {/* Right Hero Visual: 3 Distinct Crystal-Clear Indian Home Business Showcase Frames */}
+            {/* Right Hero Visual */}
             <div className="lg:col-span-6 grid grid-cols-12 gap-4 items-stretch">
               <Link
                 to="/explore?category=Traditional+Clothing"
@@ -160,11 +144,11 @@ export const LandingPage: React.FC = () => {
               >
                 <img
                   src="/images/clothing-arch.jpg"
-                  alt="Traditional Clothing — Handloom Sarees"
+                  alt={ui.landing.showcaseClothing}
                   className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-500"
                 />
                 <span className="absolute bottom-3 left-3 right-3 px-3 py-1.5 rounded-xl bg-forest-800/85 backdrop-blur-xs text-sand-100 text-xs font-bold flex items-center justify-between">
-                  <span>Traditional Clothing • Handloom</span>
+                  <span>{ui.landing.showcaseClothing}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-gold-300" />
                 </span>
               </Link>
@@ -176,11 +160,11 @@ export const LandingPage: React.FC = () => {
                 >
                   <img
                     src="/images/pottery.jpg"
-                    alt="Handicrafts & Clay Pottery"
+                    alt={ui.landing.showcasePottery}
                     className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-500"
                   />
                   <span className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-lg bg-forest-800/85 text-sand-100 text-[11px] font-bold truncate">
-                    Clay Pottery &amp; Decor
+                    {ui.landing.showcasePottery}
                   </span>
                 </Link>
 
@@ -190,23 +174,21 @@ export const LandingPage: React.FC = () => {
                 >
                   <img
                     src="/images/kitchen.jpg"
-                    alt="Home Kitchen Brass Thali"
+                    alt={ui.landing.showcaseKitchen}
                     className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-500"
                   />
                   <span className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-lg bg-forest-800/85 text-sand-100 text-[11px] font-bold truncate">
-                    Home Kitchen &amp; Thalis
+                    {ui.landing.showcaseKitchen}
                   </span>
                 </Link>
               </div>
             </div>
-
           </div>
         </div>
 
-        {/* Haldi Ajrakh Trim */}
         <div className="ajrakh-haldi h-3.5 w-full relative z-10" />
 
-        {/* All 6 Categories Quick Showcase Bar right on the Front Page */}
+        {/* All 6 Categories Quick Showcase Bar */}
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
             {allCategories.map((cat) => (
@@ -218,14 +200,18 @@ export const LandingPage: React.FC = () => {
                 <div className="h-24 w-full rounded-xl overflow-hidden bg-sand-200">
                   <img
                     src={cat.img}
-                    alt={cat.name}
+                    alt={translateCategory(cat.name, userLanguage)}
                     onError={(e) => { (e.currentTarget as HTMLImageElement).src = cat.fallback; }}
                     className="w-full h-full object-cover opacity-100 group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>
                 <div className="mt-2 px-0.5">
-                  <div className="text-xs font-bold text-terracotta-600 truncate">{cat.name}</div>
-                  <div className="text-[11px] text-charcoal-600 truncate">{cat.subtitle}</div>
+                  <div className="text-xs font-bold text-terracotta-600 truncate">
+                    {translateCategory(cat.name, userLanguage)}
+                  </div>
+                  <div className="text-[11px] text-charcoal-600 truncate">
+                    {ui.landing.catSubtitles[cat.name]}
+                  </div>
                 </div>
               </Link>
             ))}
@@ -237,51 +223,26 @@ export const LandingPage: React.FC = () => {
       <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-24">
         <div className="text-center space-y-3 max-w-2xl mx-auto mb-12">
           <span className="text-xs font-bold uppercase tracking-wider text-forest-800 bg-[#FFFCF6]/95 px-3 py-1 rounded-full border border-sand-300 shadow-soft">
-            Frictionless Onboarding
+            {ui.landing.howItWorksBadge}
           </span>
           <h2 className="font-editorial font-bold text-3xl sm:text-4xl text-forest-800">
-            How It Works in 4 Simple Steps
+            {ui.landing.howItWorksTitle}
           </h2>
           <p className="text-sm sm:text-base text-charcoal-600">
-            Designed for first-time digital vendors, artisans, weavers, bakers, and women self-help groups. No coding, no complicated forms.
+            {ui.landing.howItWorksSub}
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[
-            {
-              step: '01',
-              title: 'Upload Product Photos',
-              desc: 'Take 3–5 quick photos from your mobile camera of your sarees, pottery, dishes, spices, or sweets.',
-              icon: ShoppingBag,
-            },
-            {
-              step: '02',
-              title: 'Speak in Your Language',
-              desc: 'Press the mic and record a 60-second voice note in Hindi, English, Marathi, or Tamil describing what you sell.',
-              icon: Mic,
-            },
-            {
-              step: '03',
-              title: 'Generate Digital Store',
-              desc: 'AI instantly crafts your brand name, punchy tagline, bilingual product catalog, and smart pricing.',
-              icon: Sparkles,
-            },
-            {
-              step: '04',
-              title: 'Share QR & Start Selling',
-              desc: 'Print your QR standee for your stall or studio, share on WhatsApp, and receive direct orders and UPI.',
-              icon: QrCode,
-            }
-          ].map((item, idx) => {
-            const Icon = item.icon;
+          {ui.landing.steps.map((item, idx) => {
+            const Icon = stepIcons[idx] || Sparkles;
             return (
               <div
                 key={idx}
                 className="bg-[#FFFCF6]/92 backdrop-blur-sm p-6 rounded-3xl border border-sand-300 shadow-soft hover:shadow-premium transition-all relative group"
               >
                 <div className="text-3xl font-black text-sand-300 group-hover:text-terracotta-500 transition-colors mb-4">
-                  {item.step}
+                  0{idx + 1}
                 </div>
                 <div className="w-12 h-12 rounded-2xl bg-sand-200 text-forest-800 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                   <Icon className="w-6 h-6 text-terracotta-500" />
@@ -299,72 +260,27 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-3 max-w-2xl mx-auto mb-12">
             <span className="text-xs font-bold uppercase tracking-wider text-forest-800 bg-[#FFFCF6]/95 px-3 py-1 rounded-full border border-sand-300">
-              Complete Ecosystem
+              {ui.landing.ecosystemBadge}
             </span>
             <h2 className="font-editorial font-bold text-3xl sm:text-4xl text-forest-800">
-              Everything an Offline Vendor Needs to Scale
+              {ui.landing.ecosystemTitle}
             </h2>
             <p className="text-sm sm:text-base text-charcoal-600">
-              Purpose-built tools designed for weavers, potters, street commerce, home kitchens, and rural artisanal clusters.
+              {ui.landing.ecosystemSub}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                title: 'AI-Powered Branding',
-                desc: 'Generate logos, catchy taglines, bilingual product labels, and packaging concepts automatically.',
-                icon: Sparkles,
-                link: '/generator'
-              },
-              {
-                title: 'Voice-First Management',
-                desc: 'Speak updates like "Kachori khatam ho gayi" or "5 sarees added" to update inventory without typing.',
-                icon: Mic,
-                link: '/generator'
-              },
-              {
-                title: 'Smart Inventory',
-                desc: 'One-click toggles for Available, Sold Out, or Tomorrow Only. Syncs instantly to customer storefronts.',
-                icon: ShoppingBag,
-                link: '/inventory'
-              },
-              {
-                title: 'Fair Pricing Assistant',
-                desc: 'Input material, ingredient, labour, and packaging costs. Calculate real profit margins easily.',
-                icon: Calculator,
-                link: '/pricing'
-              },
-              {
-                title: 'Digital Payments & Tracking',
-                desc: 'Record cash and UPI sales seamlessly. Real-time daily ledger and revenue breakdown charts.',
-                icon: TrendingUp,
-                link: '/sales'
-              },
-              {
-                title: 'SHG Cooperative Hub',
-                desc: 'Manage women collective members, shared inventory, pooled orders, and transparent member payouts.',
-                icon: Users2,
-                link: '/shg'
-              },
-              {
-                title: 'Customer Reviews',
-                desc: 'Build trust with verified star ratings and customer praise. Reply with AI polite responses in Hindi.',
-                icon: Star,
-                link: '/reviews'
-              },
-              {
-                title: 'Credit Readiness & FSSAI',
-                desc: 'Turn daily digital sales logs into PM SVANidhi & MUDRA eligibility, plus FSSAI & UPI fraud guidance.',
-                icon: ShieldCheck,
-                link: '/guidance'
-              }
-            ].map((feature, idx) => {
-              const Icon = feature.icon;
+            {ui.landing.features.map((feature, idx) => {
+              const cfg = featureConfig[idx] || { icon: Sparkles, link: '/generator' };
+              const Icon = cfg.icon;
               return (
                 <Link
                   key={idx}
-                  to={feature.link}
+                  to={cfg.link}
+                  onClick={() => {
+                    if (cfg.link === '/shg') setUserRole('shg_member');
+                  }}
                   className="bg-[#FFFCF6]/92 backdrop-blur-sm p-6 rounded-3xl border border-sand-300 shadow-soft hover:shadow-premium transition-all flex flex-col justify-between group"
                 >
                   <div>
@@ -379,7 +295,7 @@ export const LandingPage: React.FC = () => {
                     </p>
                   </div>
                   <div className="mt-4 pt-3 border-t border-sand-200 flex items-center text-xs font-bold text-forest-800 gap-1 group-hover:gap-2 transition-all">
-                    <span>Try Feature</span>
+                    <span>{ui.landing.tryFeature}</span>
                     <ChevronRight className="w-3.5 h-3.5 text-terracotta-500" />
                   </div>
                 </Link>
@@ -389,32 +305,31 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. REAL IMPACT SECTION (Women Entrepreneurs & Micro-Sellers) */}
+      {/* 4. REAL IMPACT SECTION */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-forest-800 rounded-3xl sm:rounded-[40px] text-sand-100 p-8 sm:p-12 lg:p-16 relative overflow-hidden">
-
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
             <div className="space-y-6">
               <span className="px-3 py-1 bg-white/10 text-gold-300 rounded-full text-xs font-bold border border-white/15 inline-flex items-center gap-1.5">
-                <Heart className="w-3.5 h-3.5 fill-terracotta-500 text-terracotta-500" /> Real Grassroots Impact
+                <Heart className="w-3.5 h-3.5 fill-terracotta-500 text-terracotta-500" /> {ui.landing.impactBadge}
               </span>
 
               <h2 className="font-editorial font-bold text-3xl sm:text-4xl lg:text-5xl leading-tight">
-                Empowering India&apos;s Unsung Entrepreneurs
+                {ui.landing.impactTitle}
               </h2>
 
               <p className="text-sm sm:text-base text-sand-200/85 leading-relaxed font-normal">
-                Over 63 million micro-enterprises drive India&apos;s economy, yet 90% remain unsearchable online. Ghar Bazaar bridges this digital divide with voice-first identity, zero-commission storefronts, and formal credit readiness.
+                {ui.landing.impactDesc}
               </p>
 
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="p-4 bg-forest-900/90 rounded-2xl border border-white/10">
                   <div className="text-2xl sm:text-3xl font-extrabold text-gold-300">72%</div>
-                  <div className="text-xs text-sand-200/80 mt-1">Women-led home kitchens &amp; SHG artisan sellers</div>
+                  <div className="text-xs text-sand-200/80 mt-1">{ui.landing.impactStat1Desc}</div>
                 </div>
                 <div className="p-4 bg-forest-900/90 rounded-2xl border border-white/10">
                   <div className="text-2xl sm:text-3xl font-extrabold text-gold-300">+48%</div>
-                  <div className="text-xs text-sand-200/80 mt-1">Average monthly sales increase after QR ordering</div>
+                  <div className="text-xs text-sand-200/80 mt-1">{ui.landing.impactStat2Desc}</div>
                 </div>
               </div>
             </div>
@@ -429,29 +344,26 @@ export const LandingPage: React.FC = () => {
                 />
                 <div>
                   <h4 className="font-bold text-base text-forest-800">Anjali Sharma</h4>
-                  <p className="text-xs text-charcoal-500">Founder, Maa Ki Rasoi (Ghaziabad)</p>
+                  <p className="text-xs text-charcoal-500">{ui.landing.testimonialRole}</p>
                   <div className="flex items-center gap-0.5 text-gold-400 mt-0.5">
-                    <Star className="w-3.5 h-3.5 fill-gold-300" />
-                    <Star className="w-3.5 h-3.5 fill-gold-300" />
-                    <Star className="w-3.5 h-3.5 fill-gold-300" />
-                    <Star className="w-3.5 h-3.5 fill-gold-300" />
-                    <Star className="w-3.5 h-3.5 fill-gold-300" />
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-gold-300" />
+                    ))}
                   </div>
                 </div>
               </div>
 
               <blockquote className="text-xs sm:text-sm text-charcoal-700 italic leading-relaxed border-l-4 border-terracotta-500 pl-3">
-                &ldquo;Pehle sirf aas-paas ke 4 padosi jante the. Ghar Bazaar par sirf 2 minute voice note bolkar mera storefront aur QR ban gaya. Aaj daily 35+ office workers WhatsApp par thali order karte hain!&rdquo;
+                &ldquo;{ui.landing.testimonialQuote}&rdquo;
               </blockquote>
 
               <div className="pt-2 flex items-center justify-between text-xs font-semibold text-forest-800 border-t border-sand-300">
-                <span>Verified Vendor on Ghar Bazaar</span>
+                <span>{ui.landing.verifiedVendor}</span>
                 <Link to="/store/maa-ki-rasoi" className="text-terracotta-600 underline flex items-center gap-1">
-                  View Anjali&apos;s Store <ArrowRight className="w-3 h-3" />
+                  {ui.landing.viewSampleStore} <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
             </div>
-
           </div>
         </div>
       </section>
@@ -459,10 +371,10 @@ export const LandingPage: React.FC = () => {
       {/* 5. CALL TO ACTION */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6">
         <h2 className="font-editorial font-bold text-3xl sm:text-4xl text-forest-800">
-          Ready to Turn Your Business Digital?
+          {ui.landing.ctaTitle}
         </h2>
         <p className="text-sm sm:text-base text-charcoal-600 max-w-xl mx-auto">
-          No credit card, no app download required. Just your phone and voice.
+          {ui.landing.ctaSub}
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -471,18 +383,18 @@ export const LandingPage: React.FC = () => {
             className="w-full sm:w-auto px-8 py-4 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-glow transition"
           >
             <Sparkles className="w-5 h-5 text-gold-200" />
-            <span>Launch My Store Now</span>
+            <span>{ui.landing.ctaLaunch}</span>
           </Link>
 
           <Link
             to="/dashboard"
+            onClick={() => setUserRole('vendor')}
             className="w-full sm:w-auto px-6 py-4 bg-[#FFFCF6] hover:bg-sand-200 border-2 border-forest-800 text-forest-800 rounded-full font-bold text-sm sm:text-base transition"
           >
-            <span>Open Vendor Demo Console</span>
+            <span>{ui.landing.ctaDemo}</span>
           </Link>
         </div>
       </section>
-
     </div>
   );
 };

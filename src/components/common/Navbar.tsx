@@ -1,35 +1,29 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { 
-  Store as StoreIcon, 
-  ShoppingBag, 
-  Menu, 
-  X, 
-  Sparkles, 
-  Globe, 
-  User, 
+import {
+  Store as StoreIcon,
+  Menu,
+  X,
+  Sparkles,
+  Globe,
   ChevronDown,
-  Layers,
   Search,
   Check
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { UserRole, Language } from '../../types';
-import { getUI } from '../../utils/i18n';
+import { getDashboardPathForRole, getUI, translateCategory } from '../../utils/i18n';
 
 export const Navbar: React.FC = () => {
-  const { 
-    stores, 
-    currentStoreId, 
-    setCurrentStoreId, 
-    currentStore, 
-    userRole, 
-    setUserRole, 
-    userLanguage, 
-    setUserLanguage,
-    cartCount,
-    isAuthenticated,
-    logout
+  const {
+    stores,
+    currentStoreId,
+    setCurrentStoreId,
+    currentStore,
+    userRole,
+    setUserRole,
+    userLanguage,
+    setUserLanguage
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -39,51 +33,66 @@ export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const ui = getUI(userLanguage);
 
-  const isStorefront = location.pathname.startsWith('/store/');
   const isDashboardArea = [
-    '/dashboard', 
-    '/generator', 
-    '/inventory', 
-    '/pricing', 
-    '/sales', 
-    '/shg', 
-    '/reviews', 
+    '/dashboard',
+    '/customer',
+    '/generator',
+    '/inventory',
+    '/pricing',
+    '/sales',
+    '/shg',
+    '/reviews',
     '/credit',
     '/guidance'
   ].some(path => location.pathname.startsWith(path));
 
   const languages: { code: Language; label: string; native: string }[] = [
-    { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
     { code: 'en', label: 'English', native: 'English' },
+    { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
     { code: 'hinglish', label: 'Hinglish', native: 'Hinglish' },
     { code: 'mr', label: 'Marathi', native: 'मराठी' },
     { code: 'ta', label: 'Tamil', native: 'தமிழ்' }
   ];
 
+  const handleRoleSwitch = (role: UserRole, closeMobile = false) => {
+    setUserRole(role);
+    setStoreDropdownOpen(false);
+    setLangDropdownOpen(false);
+    if (closeMobile) setMobileMenuOpen(false);
+    navigate(getDashboardPathForRole(role));
+  };
+
+  const activeDashboardPath = getDashboardPathForRole(userRole);
+  const activeDashboardLabel =
+    userRole === 'customer'
+      ? ui.nav.customerDashboard
+      : userRole === 'shg_member'
+      ? ui.nav.shgDashboard
+      : ui.nav.vendorDashboard;
+
   return (
     <nav className="sticky top-0 z-40 bg-sand-100/95 backdrop-blur-md border-b border-sand-300 shadow-soft">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20">
-          
           {/* Logo */}
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bg-forest-800 flex items-center justify-center text-gold-300 font-extrabold shadow-sm group-hover:scale-105 transition-transform">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-forest-800 flex items-center justify-center text-gold-300 font-extrabold shadow-sm group-hover:scale-105 transition-transform shrink-0">
                 <StoreIcon className="w-5 h-5 text-gold-300" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-editorial font-bold text-xl tracking-tight text-forest-800 leading-none">
-                  GHAR <span className="text-terracotta-500 font-bold">BAZAAR</span>
+              <div className="flex flex-col whitespace-nowrap">
+                <span className="font-editorial font-bold text-lg xl:text-xl tracking-tight text-forest-800 leading-none">
+                  {ui.common.brandNameFirst} <span className="text-terracotta-500 font-bold">{ui.common.brandNameSecond}</span>
                 </span>
                 <span className="text-[10px] text-charcoal-500 font-medium tracking-wide">
-                  {ui.tagline}
+                  {ui.common.tagline}
                 </span>
               </div>
             </Link>
 
-            {/* In Vendor Mode: Quick Store Switcher */}
-            {isDashboardArea && (
-              <div className="relative hidden md:block ml-4">
+            {/* In Vendor/SHG Dashboard Mode: Quick Store Switcher */}
+            {isDashboardArea && userRole !== 'customer' && (
+              <div className="relative hidden xl:block ml-2">
                 <button
                   onClick={() => {
                     setStoreDropdownOpen(!storeDropdownOpen);
@@ -99,7 +108,7 @@ export const Navbar: React.FC = () => {
                 {storeDropdownOpen && (
                   <div className="absolute left-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-sand-200 py-2 z-50 animate-fade-in">
                     <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-charcoal-400 tracking-wider">
-                      Switch Demo Store
+                      {ui.nav.switchStore}
                     </div>
                     {stores.map(store => (
                       <button
@@ -114,7 +123,9 @@ export const Navbar: React.FC = () => {
                       >
                         <div>
                           <div>{store.name}</div>
-                          <div className="text-[10px] text-charcoal-400">{store.category} • {store.city}</div>
+                          <div className="text-[10px] text-charcoal-400">
+                            {translateCategory(store.category, userLanguage)} • {store.city}
+                          </div>
                         </div>
                         {currentStoreId === store.id && <Check className="w-3.5 h-3.5 text-forest-800" />}
                       </button>
@@ -126,7 +137,7 @@ export const Navbar: React.FC = () => {
                         className="w-full py-1.5 px-2 text-xs text-center font-bold text-forest-800 bg-sand-100 hover:bg-forest-100 rounded-lg flex items-center justify-center gap-1.5 transition"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-gold-500" />
-                        <span>+ Generate New AI Store</span>
+                        <span>{ui.nav.generateNewStore}</span>
                       </Link>
                     </div>
                   </div>
@@ -136,43 +147,42 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Center Navigation Links (Desktop) */}
-          <div className="hidden lg:flex items-center gap-6">
-            <Link 
-              to="/" 
-              className={`text-sm font-medium transition ${
+          <div className="hidden lg:flex items-center gap-4 xl:gap-6 whitespace-nowrap">
+            <Link
+              to="/"
+              className={`text-xs xl:text-sm font-medium transition ${
                 location.pathname === '/' ? 'text-forest-800 font-semibold' : 'text-charcoal-600 hover:text-forest-800'
               }`}
             >
-              {ui.navHome}
+              {ui.nav.home}
             </Link>
-            <Link 
-              to="/explore" 
-              className={`text-sm font-medium transition flex items-center gap-1.5 ${
+            <Link
+              to="/explore"
+              className={`text-xs xl:text-sm font-medium transition flex items-center gap-1.5 ${
                 location.pathname === '/explore' ? 'text-forest-800 font-semibold' : 'text-charcoal-600 hover:text-forest-800'
               }`}
             >
               <Search className="w-3.5 h-3.5 text-gold-500" />
-              <span>{ui.navExplore}</span>
+              <span>{ui.nav.explore}</span>
             </Link>
-            <a 
-              href="/#how-it-works" 
-              className="text-sm font-medium text-charcoal-600 hover:text-forest-800 transition"
+            <a
+              href="/#how-it-works"
+              className="text-xs xl:text-sm font-medium text-charcoal-600 hover:text-forest-800 transition"
             >
-              {ui.navHowItWorks}
+              {ui.nav.howItWorks}
             </a>
-            <Link 
-              to="/dashboard" 
-              className={`text-sm font-medium transition flex items-center gap-1 ${
+            <Link
+              to={activeDashboardPath}
+              className={`text-xs xl:text-sm font-medium transition flex items-center gap-1 ${
                 isDashboardArea ? 'text-forest-800 font-bold' : 'text-charcoal-600 hover:text-forest-800'
               }`}
             >
-              <span>{ui.navDashboard}</span>
+              <span>{activeDashboardLabel}</span>
             </Link>
           </div>
 
           {/* Right Tools & Role Controls */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            
+          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             {/* Language Selector */}
             <div className="relative">
               <button
@@ -181,15 +191,15 @@ export const Navbar: React.FC = () => {
                   setStoreDropdownOpen(false);
                 }}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-sand-300 text-xs font-semibold text-charcoal-700 hover:bg-sand-100 transition"
-                title="Change Language"
+                title={ui.nav.changeLanguage}
               >
                 <Globe className="w-3.5 h-3.5 text-forest-700" />
-                <span>{languages.find(l => l.code === userLanguage)?.native || 'हिन्दी'}</span>
+                <span>{languages.find(l => l.code === userLanguage)?.native || 'English'}</span>
                 <ChevronDown className="w-3 h-3 text-charcoal-400" />
               </button>
 
               {langDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-36 bg-white rounded-2xl shadow-xl border border-sand-200 py-1.5 z-50 animate-fade-in">
+                <div className="absolute right-0 mt-2 w-40 bg-white rounded-2xl shadow-xl border border-sand-200 py-1.5 z-50 animate-fade-in">
                   {languages.map(lang => (
                     <button
                       key={lang.code}
@@ -209,60 +219,39 @@ export const Navbar: React.FC = () => {
               )}
             </div>
 
-            {/* Persona Switcher Pill */}
+            {/* Persona Switcher Pill (Desktop) */}
             <div className="hidden sm:flex items-center p-1 bg-sand-200 rounded-full text-xs font-medium text-charcoal-600 border border-forest-800/10">
-              <button
-                onClick={() => {
-                  setUserRole('vendor');
-                  if (location.pathname === '/') navigate('/dashboard');
-                }}
-                className={`px-3 py-1 rounded-full transition ${
-                  userRole === 'vendor' ? 'bg-forest-800 text-sand-100 font-semibold shadow-sm' : 'hover:text-forest-800'
-                }`}
-              >
-                Vendor
-              </button>
-              <button
-                onClick={() => {
-                  setUserRole('customer');
-                  if (isDashboardArea) navigate(`/store/${currentStoreId}`);
-                }}
-                className={`px-3 py-1 rounded-full transition ${
-                  userRole === 'customer' ? 'bg-forest-800 text-sand-100 font-semibold shadow-sm' : 'hover:text-forest-800'
-                }`}
-              >
-                Customer
-              </button>
-              <button
-                onClick={() => {
-                  setUserRole('shg_member');
-                  navigate('/shg');
-                }}
-                className={`px-3 py-1 rounded-full transition ${
-                  userRole === 'shg_member' ? 'bg-forest-800 text-sand-100 font-semibold shadow-sm' : 'hover:text-forest-800'
-                }`}
-              >
-                SHG
-              </button>
+              {(['vendor', 'customer', 'shg_member'] as UserRole[]).map(role => (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => handleRoleSwitch(role)}
+                  className={`px-3 py-1 rounded-full transition ${
+                    userRole === role ? 'bg-forest-800 text-sand-100 font-semibold shadow-sm' : 'hover:text-forest-800'
+                  }`}
+                >
+                  {ui.roles[role]}
+                </button>
+              ))}
             </div>
 
             {/* Main CTA */}
             {isDashboardArea ? (
               <Link
-                to={`/store/${currentStoreId}`}
-                target="_blank"
+                to={userRole === 'customer' ? '/explore' : `/store/${currentStoreId}`}
+                target={userRole === 'customer' ? undefined : '_blank'}
                 className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 bg-forest-800 hover:bg-forest-900 text-sand-100 rounded-full text-xs font-semibold shadow-soft transition"
               >
                 <StoreIcon className="w-3.5 h-3.5 text-gold-300" />
-                <span>{ui.viewStorefront}</span>
+                <span>{userRole === 'customer' ? ui.nav.browseSellers : ui.nav.viewStorefront}</span>
               </Link>
             ) : (
               <Link
-                to="/generator"
+                to={userRole === 'customer' ? '/customer' : '/generator'}
                 className="hidden sm:inline-flex items-center gap-1.5 px-5 py-2 bg-forest-800 hover:bg-terracotta-500 text-sand-100 rounded-xl text-xs sm:text-sm font-semibold shadow-soft transition group"
               >
                 <Sparkles className="w-3.5 h-3.5 text-gold-200 group-hover:rotate-12 transition-transform" />
-                <span>{ui.createStoreCta}</span>
+                <span>{userRole === 'customer' ? ui.nav.customerDashboard : ui.nav.createStoreCta}</span>
               </Link>
             )}
 
@@ -282,38 +271,20 @@ export const Navbar: React.FC = () => {
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-sand-200 bg-white px-4 pt-3 pb-6 space-y-3 animate-fade-in shadow-xl">
           <div className="flex items-center justify-between p-2 bg-sand-100 rounded-xl">
-            <span className="text-xs font-semibold text-charcoal-600">Active View Mode:</span>
+            <span className="text-xs font-semibold text-charcoal-600">{ui.roles.activeViewMode}</span>
             <div className="flex gap-1 text-xs">
-              <button
-                onClick={() => {
-                  setUserRole('vendor');
-                  setMobileMenuOpen(false);
-                  navigate('/dashboard');
-                }}
-                className={`px-2 py-1 rounded-md ${userRole === 'vendor' ? 'bg-forest-800 text-white font-bold' : 'text-charcoal-700'}`}
-              >
-                Vendor
-              </button>
-              <button
-                onClick={() => {
-                  setUserRole('customer');
-                  setMobileMenuOpen(false);
-                  navigate('/explore');
-                }}
-                className={`px-2 py-1 rounded-md ${userRole === 'customer' ? 'bg-forest-800 text-white font-bold' : 'text-charcoal-700'}`}
-              >
-                Customer
-              </button>
-              <button
-                onClick={() => {
-                  setUserRole('shg_member');
-                  setMobileMenuOpen(false);
-                  navigate('/shg');
-                }}
-                className={`px-2 py-1 rounded-md ${userRole === 'shg_member' ? 'bg-forest-800 text-white font-bold' : 'text-charcoal-700'}`}
-              >
-                SHG
-              </button>
+              {(['vendor', 'customer', 'shg_member'] as UserRole[]).map(role => (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => handleRoleSwitch(role, true)}
+                  className={`px-2 py-1 rounded-md ${
+                    userRole === role ? 'bg-forest-800 text-white font-bold' : 'text-charcoal-700'
+                  }`}
+                >
+                  {ui.roles[role]}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -324,74 +295,39 @@ export const Navbar: React.FC = () => {
               className="p-3 bg-forest-800 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-sm"
             >
               <Sparkles className="w-3.5 h-3.5 text-gold-300" />
-              <span>AI Store Generator</span>
+              <span>{ui.nav.aiStoreGenerator}</span>
             </Link>
             <Link
-              to="/dashboard"
+              to={activeDashboardPath}
               onClick={() => setMobileMenuOpen(false)}
               className="p-3 bg-sand-200 text-forest-900 rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5"
             >
               <StoreIcon className="w-3.5 h-3.5 text-forest-800" />
-              <span>Vendor Dashboard</span>
+              <span>{activeDashboardLabel}</span>
             </Link>
           </div>
 
           <div className="divide-y divide-sand-100 text-sm font-medium pt-2">
-            <Link
-              to="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              Home Page
+            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-charcoal-800 hover:text-forest-800">
+              {ui.nav.home}
             </Link>
-            <Link
-              to="/explore"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              Explore Local Businesses
+            <Link to="/explore" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-charcoal-800 hover:text-forest-800">
+              {ui.nav.explore}
             </Link>
-            <Link
-              to={`/store/${currentStoreId}`}
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              View Public Store ({currentStore.name})
+            <Link to="/customer" onClick={() => { setUserRole('customer'); setMobileMenuOpen(false); }} className="block py-2.5 text-charcoal-800 hover:text-forest-800">
+              {ui.nav.customerDashboard}
             </Link>
-            <Link
-              to="/pricing"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              Pricing Assistant Calculator
+            <Link to="/dashboard" onClick={() => { setUserRole('vendor'); setMobileMenuOpen(false); }} className="block py-2.5 text-charcoal-800 hover:text-forest-800">
+              {ui.nav.vendorDashboard}
             </Link>
-            <Link
-              to="/credit"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              Credit Readiness & Micro-Loans
+            <Link to="/shg" onClick={() => { setUserRole('shg_member'); setMobileMenuOpen(false); }} className="block py-2.5 text-charcoal-800 hover:text-forest-800">
+              {ui.nav.shgDashboard}
             </Link>
-            <Link
-              to="/shg"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              SHG Collective Management
+            <Link to={`/store/${currentStoreId}`} onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-charcoal-800 hover:text-forest-800">
+              {ui.nav.viewStorefront} ({currentStore.name})
             </Link>
-            <Link
-              to="/guidance"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              {ui.guidanceNav}
-            </Link>
-            <Link
-              to="/auth"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2.5 text-charcoal-800 hover:text-forest-800"
-            >
-              Login / Switch Mobile Account
+            <Link to="/auth" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-charcoal-800 hover:text-forest-800">
+              {ui.nav.loginSwitchAccount}
             </Link>
           </div>
         </div>

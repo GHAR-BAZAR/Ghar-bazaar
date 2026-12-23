@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
-import { Info, X, ExternalLink } from 'lucide-react';
+import { Info, X } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { getUI } from '../../utils/i18n';
 
 interface Props {
   featureName?: string;
   backendNeeded?: string;
 }
 
-export const DisclaimerBanner: React.FC<Props> = ({ 
-  featureName = 'This feature', 
-  backendNeeded = 'an AI LLM/Vision pipeline, live Banking/UPI APIs, or government databases'
+export const DisclaimerBanner: React.FC<Props> = ({
+  featureName = 'Feature',
+  backendNeeded = 'live APIs'
 }) => {
   const [dismissed, setDismissed] = useState(false);
+  const { userLanguage } = useApp();
+  const ui = getUI(userLanguage);
 
   if (dismissed) return null;
 
@@ -19,16 +23,16 @@ export const DisclaimerBanner: React.FC<Props> = ({
       <div className="flex items-start gap-2.5">
         <Info className="w-4 h-4 text-forest-700 mt-0.5 shrink-0" />
         <div>
-          <span className="font-semibold text-forest-900">Prototype Demonstration: </span>
+          <span className="font-semibold text-forest-900">{ui.common.demoNoteTitle} </span>
           <span>
-            {featureName} utilizes high-fidelity client-side simulation. In production, this securely connects to {backendNeeded}. No real funds or personal data are transmitted.
+            {featureName} {ui.common.demoNoteBodyStart} {backendNeeded}. {ui.common.demoNoteBodyEnd}
           </span>
         </div>
       </div>
-      <button 
+      <button
         onClick={() => setDismissed(true)}
         className="text-charcoal-400 hover:text-charcoal-700 p-0.5 rounded transition"
-        title="Dismiss note"
+        title={ui.common.dismiss}
       >
         <X className="w-4 h-4" />
       </button>
