@@ -10,10 +10,10 @@ import {
   Copy,
   Check,
   ExternalLink,
-  Image as ImageIcon,
   RefreshCw,
   Lightbulb,
-  RotateCcw
+  RotateCcw,
+  Store as StoreIcon
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { QRCodeSVG } from 'qrcode.react';
@@ -26,26 +26,48 @@ import {
   getAllKnownPresetUrls,
   getCategoryFallbackImage,
   getCategoryPresets,
-  getDefaultCategoryImages,
   getPreviouslySavedImages,
   persistSavedImagesForCategory
 } from '../utils/categoryMedia';
+import { compressImageFileToDataUrl } from '../utils/imageUpload';
+import {
+  FOOD_RICE_CHOICES,
+  getExtraUI,
+  getLocalizedStorefrontGeneratorDefaults,
+  RICE_OPTION_KEYS,
+  translateRiceOption
+} from '../utils/localizedCatalog';
 
-const DRAFT_STORAGE_KEY = 'gharbazaar_store_builder_draft_v1';
+const DRAFT_STORAGE_KEY = 'gharbazaar_store_builder_draft_v2';
+
+export interface PhotoDraftItem {
+  id: string;
+  url: string;
+  isUserUpload: boolean;
+  customTitle: string;
+  preferredPrice: number;
+  preferredRice?: string;
+  i18nKey?: string;
+}
+
+interface GeneratedProductPreview {
+  name: string;
+  hindiName: string;
+  desc: string;
+  price: number;
+  cost: number;
+  label: string;
+  image: string;
+  riceOptions?: string[];
+  defaultRiceOption?: string;
+  i18nKey?: string;
+}
 
 interface GeneratedBrandPreview {
   name: string;
   tagline: string;
   story: string;
-  products: Array<{
-    name: string;
-    hindiName: string;
-    desc: string;
-    price: number;
-    cost: number;
-    label: string;
-    image: string;
-  }>;
+  products: GeneratedProductPreview[];
 }
 
 interface BuilderDraft {
@@ -55,9 +77,21 @@ interface BuilderDraft {
   cityLocation: string;
   ownerName: string;
   prefLanguage: Language;
-  uploadedImages: string[];
+  photoItems: PhotoDraftItem[];
   voiceTranscript: string;
   generatedBrand: GeneratedBrandPreview | null;
+}
+
+function buildDefaultPhotoItems(category: BusinessCategory, lang: Language): PhotoDraftItem[] {
+  const presets = getCategoryPresets(category).slice(0, 3);
+  return presets.map((p, idx) => ({
+    id: `preset-${category}-${idx}-${Date.now()}`,
+    url: p.url,
+    isUserUpload: false,
+    customTitle: p.localizedNames[lang] || p.name,
+    preferredPrice: p.defaultPrice,
+    preferredRice: p.defaultRiceOption,
+  }));
 }
 
 function loadDraft(defaultLang: Language): BuilderDraft {
@@ -69,7 +103,7 @@ function loadDraft(defaultLang: Language): BuilderDraft {
     cityLocation: 'Chandni Chowk, Delhi',
     ownerName: 'Ram Prasad Sharma',
     prefLanguage: defaultLang || 'en',
-    uploadedImages: getDefaultCategoryImages(defaultCategory, 3),
+    photoItems: buildDefaultPhotoItems(defaultCategory, defaultLang || 'en'),
     voiceTranscript: '',
     generatedBrand: null,
   };
@@ -77,13 +111,16 @@ function loadDraft(defaultLang: Language): BuilderDraft {
     const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
+    const cat: BusinessCategory = parsed.category || defaultCategory;
+    const lang: Language = parsed.prefLanguage || defaultLang || 'en';
+    const items: PhotoDraftItem[] =
+      Array.isArray(parsed.photoItems) && parsed.photoItems.length > 0
+        ? parsed.photoItems
+        : buildDefaultPhotoItems(cat, lang);
     return {
       ...fallback,
       ...parsed,
-      uploadedImages:
-        Array.isArray(parsed.uploadedImages) && parsed.uploadedImages.length > 0
-          ? parsed.uploadedImages
-          : getDefaultCategoryImages(parsed.category || defaultCategory, 3),
+      photoItems: items,
     };
   } catch {
     return fallback;
@@ -94,6 +131,7 @@ export const AIStorefrontGenerator: React.FC = () => {
   const { createNewStore, userLanguage, userPhone, stores, products } = useApp();
   const navigate = useNavigate();
   const ui = getUI(userLanguage);
+  const extraUi = getExtraUI(userLanguage);
 
   const initialDraft = loadDraft(userLanguage);
 
@@ -103,16 +141,20 @@ export const AIStorefrontGenerator: React.FC = () => {
   const [cityLocation, setCityLocation] = useState(initialDraft.cityLocation);
   const [ownerName, setOwnerName] = useState(initialDraft.ownerName);
   const [prefLanguage, setPrefLanguage] = useState<Language>(initialDraft.prefLanguage);
-  const [uploadedImages, setUploadedImages] = useState<string[]>(initialDraft.uploadedImages);
+  const [photoItems, setPhotoItems] = useState<PhotoDraftItem[]>(initialDraft.photoItems);
   const [voiceTranscript, setVoiceTranscript] = useState(initialDraft.voiceTranscript);
   const [generatedBrand, setGeneratedBrand] = useState<GeneratedBrandPreview | null>(initialDraft.generatedBrand);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiGenerationStage, setAiGenerationStage] = useState(0);
   const [publishedStoreId, setPublishedStoreId] = useState<string | null>(null);
+  const [publishedStoreName, setPublishedStoreName] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [photoToast, setPhotoToast] = useState<string | null>(null);
 
-  // Persist every draft change immediately so voice input, photos, and step state are never lost
+  const isFoodCategory = category === 'Home Kitchen' || category === 'Street Food';
+
+  // Persist every draft change immediately so voice input, photos, preferred prices & rice options never get lost
   useEffect(() => {
     try {
       const draft: BuilderDraft = {
@@ -122,7 +164,7 @@ export const AIStorefrontGenerator: React.FC = () => {
         cityLocation,
         ownerName,
         prefLanguage,
-        uploadedImages,
+        photoItems,
         voiceTranscript,
         generatedBrand,
       };
@@ -130,7 +172,7 @@ export const AIStorefrontGenerator: React.FC = () => {
     } catch {
       // ignore quota issues
     }
-  }, [currentStep, businessName, category, cityLocation, ownerName, prefLanguage, uploadedImages, voiceTranscript, generatedBrand]);
+  }, [currentStep, businessName, category, cityLocation, ownerName, prefLanguage, photoItems, voiceTranscript, generatedBrand]);
 
   const categoryPresets = getCategoryPresets(category);
   const previouslySavedCategoryImages = getPreviouslySavedImages(category, stores, products).filter(
@@ -138,47 +180,140 @@ export const AIStorefrontGenerator: React.FC = () => {
   );
   const categoryFallback = getCategoryFallbackImage(category);
 
-  // Switch category -> update sample photos to match the newly chosen business type,
-  // preserving custom user uploads and previously saved images for that category.
+  // Switch category -> update sample photos to match newly chosen business type while keeping custom user uploads
   const handleCategoryChange = (nextCategory: BusinessCategory) => {
     setCategory(nextCategory);
     const knownPresetUrls = getAllKnownPresetUrls();
-    const customUploads = uploadedImages.filter(img => !knownPresetUrls.has(img));
-    const savedForNext = getPreviouslySavedImages(nextCategory, stores, products);
-    const presetsForNext = getDefaultCategoryImages(nextCategory, 3);
-    const combined = Array.from(new Set([...customUploads, ...savedForNext, ...presetsForNext])).slice(0, 5);
-    setUploadedImages(combined);
+    const customUploads = photoItems.filter(item => item.isUserUpload || !knownPresetUrls.has(item.url));
+    const savedForNext = getPreviouslySavedImages(nextCategory, stores, products)
+      .filter(url => !knownPresetUrls.has(url))
+      .map((url, idx): PhotoDraftItem => ({
+        id: `saved-${nextCategory}-${idx}-${Date.now()}`,
+        url,
+        isUserUpload: true,
+        customTitle: '',
+        preferredPrice: nextCategory === 'Traditional Clothing' ? 850 : 180,
+        preferredRice: nextCategory === 'Home Kitchen' ? 'Jeera Rice' : undefined,
+      }));
+    const presetsForNext = buildDefaultPhotoItems(nextCategory, prefLanguage);
+    const merged: PhotoDraftItem[] = [];
+    const seen = new Set<string>();
+    for (const item of [...customUploads, ...savedForNext, ...presetsForNext]) {
+      if (!seen.has(item.url)) {
+        seen.add(item.url);
+        merged.push(item);
+      }
+      if (merged.length >= 5) break;
+    }
+    setPhotoItems(merged);
     setGeneratedBrand(null);
   };
 
-  // Handle local image file uploads persisted via Data URL + saved for future reuse
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Compress & prepend custom user-uploaded images so they ALWAYS show first & never overflow storage
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
+    if (!files || files.length === 0) return;
 
-    Array.from(files)
-      .slice(0, Math.max(0, 5 - uploadedImages.length))
-      .forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === 'string') {
-            const dataUrl = reader.result as string;
-            persistSavedImagesForCategory(category, [dataUrl]);
-            setUploadedImages((prev) => Array.from(new Set([...prev, dataUrl])).slice(0, 5));
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+    const fileList = Array.from(files).slice(0, 5);
+    e.target.value = '';
+
+    const compressedUrls = await Promise.all(
+      fileList.map(file => compressImageFileToDataUrl(file).catch(() => ''))
+    );
+    const validUrls = compressedUrls.filter(Boolean);
+    if (validUrls.length === 0) return;
+
+    persistSavedImagesForCategory(category, validUrls);
+
+    const defaults = getLocalizedStorefrontGeneratorDefaults(category, ownerName, prefLanguage);
+    const defaultPrice = defaults.catalog[0]?.defaultPrice || 180;
+
+    setPhotoItems(prev => {
+      const existingCustom = prev.filter(p => p.isUserUpload);
+      const existingSamples = prev.filter(p => !p.isUserUpload);
+      const newItems: PhotoDraftItem[] = validUrls.map((url, idx) => ({
+        id: `upload-${Date.now()}-${idx}`,
+        url,
+        isUserUpload: true,
+        customTitle: '',
+        preferredPrice: defaultPrice,
+        preferredRice: category === 'Home Kitchen' ? 'Jeera Rice' : isFoodCategory ? 'No Rice' : undefined,
+      }));
+
+      // Place newly uploaded user photos FIRST; fill remaining slots up to 5 with previous custom then sample presets
+      const deduped: PhotoDraftItem[] = [];
+      const seenUrls = new Set<string>();
+      for (const item of [...newItems, ...existingCustom, ...existingSamples]) {
+        if (!seenUrls.has(item.url)) {
+          seenUrls.add(item.url);
+          deduped.push(item);
+        }
+        if (deduped.length >= 5) break;
+      }
+      return deduped;
+    });
+
+    setPhotoToast(extraUi.uploadedSuccessfully);
+    setTimeout(() => setPhotoToast(null), 2500);
   };
 
-  const addPresetImage = (url: string) => {
-    if (uploadedImages.length < 5 && !uploadedImages.includes(url)) {
-      setUploadedImages(prev => [...prev, url]);
+  // Replace a single photo slot directly with a custom uploaded file
+  const handleReplacePhoto = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      persistSavedImagesForCategory(category, [dataUrl]);
+      setPhotoItems(prev =>
+        prev.map((item, idx) =>
+          idx === index ? { ...item, url: dataUrl, isUserUpload: true } : item
+        )
+      );
+      setPhotoToast(extraUi.uploadedSuccessfully);
+      setTimeout(() => setPhotoToast(null), 2500);
+    } catch {
+      // ignore failed read
     }
   };
 
+  const addPresetImage = (
+    url: string,
+    title = '',
+    price = 180,
+    isUserUpload = false,
+    defaultRice?: string
+  ) => {
+    if (photoItems.some(p => p.url === url)) return;
+    const newItem: PhotoDraftItem = {
+      id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      url,
+      isUserUpload,
+      customTitle: title,
+      preferredPrice: price,
+      preferredRice: defaultRice ?? (category === 'Home Kitchen' ? 'Jeera Rice' : undefined),
+    };
+    setPhotoItems(prev => {
+      if (prev.length < 5) {
+        return isUserUpload ? [newItem, ...prev] : [...prev, newItem];
+      }
+      // Replace the last non-user sample if already 5
+      const lastSampleIdx = [...prev].reverse().findIndex(p => !p.isUserUpload);
+      if (lastSampleIdx !== -1) {
+        const idxToDrop = prev.length - 1 - lastSampleIdx;
+        const filtered = prev.filter((_, i) => i !== idxToDrop);
+        return isUserUpload ? [newItem, ...filtered] : [...filtered, newItem];
+      }
+      return prev;
+    });
+  };
+
   const removeImage = (index: number) => {
-    setUploadedImages(prev => prev.filter((_, i) => i !== index));
+    setPhotoItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const updatePhotoMeta = (index: number, patch: Partial<PhotoDraftItem>) => {
+    setPhotoItems(prev => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
   };
 
   const handleResetDraft = () => {
@@ -190,229 +325,107 @@ export const AIStorefrontGenerator: React.FC = () => {
     setCityLocation('Chandni Chowk, Delhi');
     setOwnerName('Ram Prasad Sharma');
     setPrefLanguage(userLanguage || 'en');
-    setUploadedImages(getDefaultCategoryImages(freshCat, 3));
+    setPhotoItems(buildDefaultPhotoItems(freshCat, userLanguage || 'en'));
     setVoiceTranscript('');
     setGeneratedBrand(null);
     setPublishedStoreId(null);
+    setPublishedStoreName('');
   };
 
   const buildCategoryCatalog = (
     cat: BusinessCategory,
     transcript: string,
-    photos: string[]
-  ) => {
+    selectedPhotos: PhotoDraftItem[],
+    lang: Language
+  ): GeneratedProductPreview[] => {
     const priceMatches = Array.from(
       transcript.matchAll(/(?:₹\s*|rs\.?\s*|rupees\s*)(\d+)|(\d+)\s*(?:rupaye|rupees|rs|\/-)/gi)
-    ).map((m) => Number(m[1] || m[2])).filter((n) => n >= 10 && n <= 10000);
+    )
+      .map((m) => Number(m[1] || m[2]))
+      .filter((n) => n >= 10 && n <= 10000);
 
-    // Extract any custom item phrases separated by commas or "and" when user speaks custom items
-    const templates: Record<
-      BusinessCategory,
-      Array<{ name: string; hindiName: string; desc: string; price: number; label: string }>
-    > = {
-      'Street Food': [
-        {
-          name: 'Special Crispy Khasta Samosa (2 Pcs)',
-          hindiName: 'देसी घी खस्ता समोसा',
-          desc: 'Spiced potato filling with roasted cashews, served with mint and sweet tamarind chutneys.',
-          price: 40,
-          label: 'Crispy & Fresh',
-        },
-        {
-          name: 'Bedmi Puri & Rasedar Aloo Subzi',
-          hindiName: 'बेड़मी पूरी और रसेदार आलू',
-          desc: 'Slow-simmered spicy potato curry served with 4 puffed urad dal puris.',
-          price: 80,
-          label: 'Breakfast Special',
-        },
-        {
-          name: 'Adrak Elaichi Masala Chai (Kulhad)',
-          hindiName: 'अदरक इलायची कुल्हड़ चाय',
-          desc: 'Brewed fresh with crushed ginger and green cardamom in earthen clay cups.',
-          price: 25,
-          label: 'Customer Favorite',
-        },
-      ],
-      'Home Kitchen': [
-        {
-          name: 'Homestyle Dal Makhani & Jeera Rice Thali',
-          hindiName: 'घर की दाल मखनी और जीरा राइस थाली',
-          desc: 'Slow-cooked lentils in pure desi ghee with 4 phulkas, rice, salad and raita.',
-          price: 180,
-          label: 'Daily Tiffin Hit',
-        },
-        {
-          name: 'Rajma Chawal Comfort Bowl',
-          hindiName: 'पंजाबी राजमा चावल',
-          desc: 'Homestyle rajma simmered with ginger-garlic masala over steamed basmati rice.',
-          price: 140,
-          label: 'Light & Wholesome',
-        },
-        {
-          name: 'Tawa Phulka Pack (5 Rotis + Ghee)',
-          hindiName: 'तवा देसी घी फुल्का (5)',
-          desc: '100% chakki whole wheat rotis brushed with pure cow ghee.',
-          price: 60,
-          label: 'Fresh Order',
-        },
-      ],
-      'Pickles & Spices': [
-        {
-          name: 'Sun-Dried Mango Pickle (500g Jar)',
-          hindiName: 'धूप में पका आम का देसी अचार',
-          desc: 'Hand-cut raw mangoes cured in cold-pressed mustard oil and roasted spices.',
-          price: 220,
-          label: 'Zero Preservatives',
-        },
-        {
-          name: 'Stuffed Red Chilli Achaar (400g)',
-          hindiName: 'भरवां लाल मिर्च अचार',
-          desc: 'Sun-dried red chillies stuffed with tangy amchoor, fennel, and mustard seeds.',
-          price: 240,
-          label: 'Heritage Recipe',
-        },
-        {
-          name: 'Stone-Ground Haldi & Garam Masala',
-          hindiName: 'चक्की पिसा गरम मसाला',
-          desc: 'Small-batch stone-ground aromatic spices packed fresh weekly.',
-          price: 150,
-          label: '100% Pure',
-        },
-      ],
-      'Handicrafts & Art': [
-        {
-          name: 'Hand-Thrown Terracotta Water Matka',
-          hindiName: 'मिट्टी का ठंडा घड़ा',
-          desc: 'Natural unglazed terracotta pitcher handcrafted by local potters.',
-          price: 320,
-          label: 'Eco Clay Craft',
-        },
-        {
-          name: 'Hand-Painted Terracotta Diya Set (6 Pcs)',
-          hindiName: 'हाथ से सजे मिट्टी के दीये',
-          desc: 'Wheel-thrown clay diyas painted with traditional festive motifs.',
-          price: 240,
-          label: 'SHG Handcrafted',
-        },
-        {
-          name: 'Kiln-Fired Clay Kulhad Set (6 Pcs)',
-          hindiName: 'मिट्टी के कुल्हड़ सेट',
-          desc: 'Reusable earthy clay cups finished smoothly for daily tea and serving.',
-          price: 180,
-          label: 'Artisan Special',
-        },
-      ],
-      'Bakery & Sweets': [
-        {
-          name: 'Desi Ghee Besan Ladoo Box (500g)',
-          hindiName: 'देसी घी बेसन लड्डू',
-          desc: 'Slow-roasted coarse gram flour with cardamom and crunchy melon seeds.',
-          price: 280,
-          label: 'Festive Favorite',
-        },
-        {
-          name: 'Atta Jaggery Dry-Fruit Cookies (300g)',
-          hindiName: 'आटा और गुड़ के बिस्कुट',
-          desc: 'Baked fresh with whole wheat, jaggery, and zero refined sugar.',
-          price: 160,
-          label: 'Healthy Bake',
-        },
-        {
-          name: 'Homemade Eggless Milk Cake (400g)',
-          hindiName: 'शुद्ध खोया मिल्क केक',
-          desc: 'Caramelized slow-reduced farm milk sweet crafted in small batches.',
-          price: 260,
-          label: 'Fresh Batch',
-        },
-      ],
-      'Traditional Clothing': [
-        {
-          name: 'Handloom Cotton Kurta Dupatta Set',
-          hindiName: 'शुद्ध सूती हैंडलूम कुर्ता सेट',
-          desc: 'Breathable hand-spun cotton fabric with delicate hand embroidery.',
-          price: 890,
-          label: 'Pure Handloom',
-        },
-        {
-          name: 'Block-Print Cotton Heritage Saree',
-          hindiName: 'ब्लॉक प्रिंट कॉटन साड़ी',
-          desc: 'Hand-printed with natural vegetable dyes by skilled women weavers.',
-          price: 850,
-          label: 'Artisan Weave',
-        },
-        {
-          name: 'Khadi Woven Heritage Border Stole',
-          hindiName: 'खादी बुनाई दुपट्टा',
-          desc: 'Lightweight breathable handspun cotton stole with classic borders.',
-          price: 420,
-          label: 'Handcrafted',
-        },
-      ],
-    };
+    const defaults = getLocalizedStorefrontGeneratorDefaults(cat, ownerName, lang);
+    const templates = defaults.catalog;
+    const activePhotos =
+      selectedPhotos.length > 0 ? selectedPhotos : buildDefaultPhotoItems(cat, lang);
 
-    const selected = templates[cat] || templates['Home Kitchen'];
-    const fallbackImg = getCategoryFallbackImage(cat);
-    const defaultCatImgs = getDefaultCategoryImages(cat, 3);
+    return activePhotos.map((photo, idx) => {
+      const tmpl = templates[idx % templates.length];
+      const hasCustomTitle = Boolean(photo.customTitle && photo.customTitle.trim());
+      const itemName = hasCustomTitle
+        ? photo.customTitle.trim()
+        : idx < templates.length
+        ? tmpl.name
+        : `${tmpl.name} (#${idx + 1})`;
 
-    return selected.map((item, idx) => {
-      const price = priceMatches[idx] || item.price;
-      const cost = Math.round(price * 0.44);
+      const price =
+        photo.preferredPrice && photo.preferredPrice > 0
+          ? photo.preferredPrice
+          : priceMatches[idx] || tmpl.defaultPrice;
+
+      const cost = Math.max(1, Math.round(price * 0.44));
+      const useFoodRice =
+        (isFoodCategory && photo.preferredRice && photo.preferredRice !== 'No Rice') ||
+        Boolean(tmpl.riceOptions && tmpl.riceOptions.length > 0 && photo.preferredRice !== 'No Rice');
+
+      const riceChoices = useFoodRice ? FOOD_RICE_CHOICES : undefined;
+      const defaultRice =
+        useFoodRice
+          ? photo.preferredRice && photo.preferredRice !== 'No Rice'
+            ? photo.preferredRice
+            : tmpl.defaultRiceOption || 'Jeera Rice'
+          : undefined;
+
+      // Only preserve template i18nKey when user did NOT override title or upload custom photo
+      const matchesDefaultTitle =
+        !photo.isUserUpload &&
+        (!hasCustomTitle || photo.customTitle.trim() === tmpl.name);
+
       return {
-        ...item,
+        name: itemName,
+        hindiName: photo.isUserUpload ? '' : tmpl.hindiName,
+        desc: tmpl.desc,
         price,
         cost,
-        image: photos[idx] || photos[0] || defaultCatImgs[idx] || fallbackImg,
+        label: photo.isUserUpload ? extraUi.userUploadedBadge : tmpl.label,
+        image: photo.url,
+        riceOptions: riceChoices,
+        defaultRiceOption: defaultRice,
+        i18nKey: matchesDefaultTitle && idx < templates.length ? tmpl.i18nKey : undefined,
       };
     });
   };
 
-  // Run simulated AI reasoning grounded in user details + saved voice transcript
+  // Run simulated AI reasoning grounded in user details + saved voice transcript + chosen language + photos
   const triggerAIGeneration = () => {
     if (!voiceTranscript.trim()) return;
     setIsGenerating(true);
     setAiGenerationStage(1);
 
-    setTimeout(() => setAiGenerationStage(2), 600);
-    setTimeout(() => setAiGenerationStage(3), 1200);
-    setTimeout(() => setAiGenerationStage(4), 1800);
+    setTimeout(() => setAiGenerationStage(2), 550);
+    setTimeout(() => setAiGenerationStage(3), 1100);
+    setTimeout(() => setAiGenerationStage(4), 1650);
 
     setTimeout(() => {
-      const firstOwner = ownerName.split(' ')[0] || 'Artisan';
-      const defaultBrandByCategory: Record<BusinessCategory, string> = {
-        'Street Food': `${firstOwner} Fresh Street Kitchen`,
-        'Home Kitchen': `${firstOwner} Home Kitchen`,
-        'Pickles & Spices': `${firstOwner} Heritage Pickles & Spices`,
-        'Handicrafts & Art': `${firstOwner} Clay & Craft Studio`,
-        'Bakery & Sweets': `${firstOwner} Homemade Sweets & Bakes`,
-        'Traditional Clothing': `${firstOwner} Handloom Studio`,
-      };
-
-      const defaultTaglineByCategory: Record<BusinessCategory, string> = {
-        'Street Food': 'Freshly prepared daily with authentic local flavors',
-        'Home Kitchen': 'Clean, wholesome home-cooked meals made fresh daily',
-        'Pickles & Spices': 'Sun-dried traditional recipes with zero preservatives',
-        'Handicrafts & Art': 'Handcrafted locally by skilled neighborhood artisans',
-        'Bakery & Sweets': 'Small-batch homemade sweets with pure ingredients',
-        'Traditional Clothing': 'Authentic handloom weave crafted with heritage care',
-      };
-
-      const brandNameGenerated = businessName.trim() || defaultBrandByCategory[category];
-      const taglineGenerated = defaultTaglineByCategory[category];
+      const targetLang = prefLanguage || userLanguage || 'en';
+      const defaults = getLocalizedStorefrontGeneratorDefaults(category, ownerName, targetLang);
+      const brandNameGenerated = businessName.trim() || defaults.brandName;
+      const taglineGenerated = defaults.tagline;
       const cleanedVoice = voiceTranscript.trim();
-      const storyGenerated = `${ownerName} runs ${brandNameGenerated} in ${cityLocation}. ${cleanedVoice}`;
+      const storyGenerated = `${defaults.storyPrefix(brandNameGenerated, ownerName, cityLocation)} ${cleanedVoice}`;
 
-      const aiProducts = buildCategoryCatalog(category, cleanedVoice, uploadedImages);
+      const aiProducts = buildCategoryCatalog(category, cleanedVoice, photoItems, targetLang);
 
       setGeneratedBrand({
         name: brandNameGenerated,
         tagline: taglineGenerated,
         story: storyGenerated,
-        products: aiProducts
+        products: aiProducts,
       });
 
       setIsGenerating(false);
       setCurrentStep(4);
-    }, 2400);
+    }, 2200);
   };
 
   // Step 5: Publish Store
@@ -420,6 +433,10 @@ export const AIStorefrontGenerator: React.FC = () => {
     if (!generatedBrand) return;
 
     const fallbackImg = getCategoryFallbackImage(category);
+    const userUploads = photoItems.filter(p => p.isUserUpload).map(p => p.url);
+    const primaryLogo = userUploads[0] || generatedBrand.products[0]?.image || fallbackImg;
+    const primaryBanner = userUploads[1] || userUploads[0] || generatedBrand.products[1]?.image || generatedBrand.products[0]?.image || fallbackImg;
+
     const storeId = createNewStore(
       {
         name: generatedBrand.name,
@@ -431,8 +448,8 @@ export const AIStorefrontGenerator: React.FC = () => {
         city: cityLocation.split(',')[1]?.trim() || cityLocation || 'India',
         story: generatedBrand.story,
         language: prefLanguage,
-        logoUrl: generatedBrand.products[0]?.image || uploadedImages[0] || fallbackImg,
-        bannerUrl: generatedBrand.products[1]?.image || uploadedImages[1] || uploadedImages[0] || fallbackImg,
+        logoUrl: primaryLogo,
+        bannerUrl: primaryBanner,
       },
       generatedBrand.products.map(p => ({
         name: p.name,
@@ -441,15 +458,19 @@ export const AIStorefrontGenerator: React.FC = () => {
         price: p.price,
         costToProduce: p.cost,
         imageUrl: p.image,
-        category: translateCategory(category, 'en'),
-        unit: category === 'Traditional Clothing' || category === 'Handicrafts & Art' ? 'piece' : 'pack',
+        category: translateCategory(category, prefLanguage || userLanguage),
+        unit: category === 'Traditional Clothing' || category === 'Handicrafts & Art' ? 'piece' : 'plate',
         stockQuantity: 30,
-        isVeg: true
+        isVeg: true,
+        riceOptions: p.riceOptions,
+        defaultRiceOption: p.defaultRiceOption,
+        i18nKey: p.i18nKey,
       }))
     );
 
     localStorage.removeItem(DRAFT_STORAGE_KEY);
     setPublishedStoreId(storeId);
+    setPublishedStoreName(generatedBrand.name);
     setCurrentStep(5);
 
     try {
@@ -475,15 +496,33 @@ export const AIStorefrontGenerator: React.FC = () => {
     }
   };
 
+  const liveRestaurantTitle =
+    generatedBrand?.name ||
+    businessName.trim() ||
+    getLocalizedStorefrontGeneratorDefaults(category, ownerName, prefLanguage).brandName;
+
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-4">
+      {photoToast && (
+        <div className="fixed top-20 right-6 z-50 bg-forest-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 border border-gold-400 animate-fade-in text-xs font-bold">
+          <CheckCircle2 className="w-4 h-4 text-gold-300" />
+          <span>{photoToast}</span>
+        </div>
+      )}
+
       {/* Wizard Header & Progress Bar */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-forest-50 text-forest-800 rounded-full text-xs font-bold border border-forest-200 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-gold-500" />
-              <span>{ui.generator.badge}</span>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-forest-50 text-forest-800 rounded-full text-xs font-bold border border-forest-200">
+                <Sparkles className="w-3.5 h-3.5 text-gold-500" />
+                <span>{ui.generator.badge}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-sand-100 text-forest-950 rounded-full text-xs font-extrabold border border-sand-300">
+                <StoreIcon className="w-3.5 h-3.5 text-terracotta-500" />
+                <span>{liveRestaurantTitle}</span>
+              </div>
             </div>
             <h1 className="font-display font-black text-2xl sm:text-3xl text-forest-950">
               &ldquo;{ui.generator.title}&rdquo;
@@ -508,7 +547,7 @@ export const AIStorefrontGenerator: React.FC = () => {
           </div>
         </div>
 
-        {/* Step Progress Indicators (clickable for steps 1..3 or completed steps) */}
+        {/* Step Progress Indicators */}
         <div className="grid grid-cols-5 gap-2 pt-2">
           {ui.generator.steps.map((title, idx) => {
             const stepNum = idx + 1;
@@ -547,7 +586,7 @@ export const AIStorefrontGenerator: React.FC = () => {
         backendNeeded="multimodal vision, speech-to-text, and ONDC registry APIs"
       />
 
-      {/* STEP 1: BUSINESS DETAILS */}
+      {/* STEP 1: RESTAURANT / BUSINESS DETAILS */}
       {currentStep === 1 && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-6 animate-fade-in">
           <div>
@@ -556,17 +595,16 @@ export const AIStorefrontGenerator: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-bold text-charcoal-800 block mb-1">
-                {ui.generator.businessNameLabel}{' '}
-                <span className="text-charcoal-400 font-normal">{ui.generator.businessNameOptional}</span>
+            <div className="sm:col-span-2">
+              <label className="text-xs font-extrabold text-forest-950 block mb-1">
+                {extraUi.restaurantOrBusinessLabel}
               </label>
               <input
                 type="text"
-                placeholder={ui.generator.businessNamePlaceholder}
+                placeholder={extraUi.restaurantPlaceholder}
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-sand-50 rounded-xl border border-sand-300 text-xs sm:text-sm font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
+                className="w-full px-4 py-3 bg-sand-50 rounded-xl border-2 border-forest-200 text-sm font-bold text-forest-950 focus:outline-none focus:border-forest-700"
               />
             </div>
 
@@ -601,7 +639,7 @@ export const AIStorefrontGenerator: React.FC = () => {
               </select>
             </div>
 
-            <div>
+            <div className="sm:col-span-2">
               <label className="text-xs font-bold text-charcoal-800 block mb-1">
                 {ui.generator.locationLabel}
               </label>
@@ -655,7 +693,7 @@ export const AIStorefrontGenerator: React.FC = () => {
         </div>
       )}
 
-      {/* STEP 2: BUSINESS-SPECIFIC PHOTOS & SAVED IMAGES */}
+      {/* STEP 2: PICTURES + PREFERRED PRICE + PREFERRED RICE OPTION */}
       {currentStep === 2 && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-sand-200 shadow-soft space-y-6 animate-fade-in">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -665,40 +703,127 @@ export const AIStorefrontGenerator: React.FC = () => {
                 {ui.generator.step2Sub} ({translateCategory(category, userLanguage)})
               </p>
             </div>
-            <span className="text-xs font-bold px-2.5 py-1 bg-forest-50 text-forest-800 rounded-lg border border-forest-200">
-              {uploadedImages.length} / 5 {ui.generator.photosSelected}
-            </span>
+            <div className="flex items-center gap-2">
+              <label className="px-3 py-1.5 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition">
+                <Upload className="w-3.5 h-3.5 text-gold-300" />
+                <span>{extraUi.uploadPhotoBtn}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+              <span className="text-xs font-bold px-2.5 py-1.5 bg-forest-50 text-forest-800 rounded-xl border border-forest-200">
+                {photoItems.length} / 5 {ui.generator.photosSelected}
+              </span>
+            </div>
           </div>
 
-          {/* Photo Previews */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {uploadedImages.map((img, idx) => (
-              <div key={idx} className="relative group rounded-2xl overflow-hidden border border-sand-300 aspect-square shadow-sm bg-sand-100">
-                <img
-                  src={img}
-                  alt={`Product ${idx + 1}`}
-                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = categoryFallback; }}
-                  className="w-full h-full object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeImage(idx)}
-                  className="absolute top-1.5 right-1.5 p-1 bg-red-600 text-white rounded-lg opacity-90 hover:opacity-100 transition shadow"
-                  title={ui.common.delete}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-                <div className="absolute bottom-1 left-1.5 px-1.5 py-0.5 bg-black/60 rounded text-[9px] text-white font-mono">
-                  #{idx + 1}
+          <p className="text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+            {extraUi.replacePhotoTip} {extraUi.allAddedPhotosHint}
+          </p>
+
+          {/* Selected Photo Cards with Preferred Price & Preferred Rice */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {photoItems.map((item, idx) => (
+              <div
+                key={item.id}
+                className="rounded-2xl border border-sand-300 bg-sand-50 overflow-hidden shadow-xs flex flex-col"
+              >
+                <div className="relative h-36 bg-sand-200">
+                  <img
+                    src={item.url}
+                    alt={item.customTitle || `Product ${idx + 1}`}
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = categoryFallback; }}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-extrabold shadow ${
+                    item.isUserUpload ? 'bg-emerald-600 text-white' : 'bg-white/95 text-forest-900'
+                  }`}>
+                    #{idx + 1} • {item.isUserUpload ? extraUi.userUploadedBadge : extraUi.sampleBadge}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeImage(idx)}
+                    className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-lg opacity-90 hover:opacity-100 transition shadow"
+                    title={ui.common.delete}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                  <label className="absolute bottom-2 right-2 px-2 py-1 bg-black/70 hover:bg-black/85 text-white rounded-lg text-[10px] font-semibold cursor-pointer flex items-center gap-1 transition">
+                    <Upload className="w-3 h-3 text-gold-300" />
+                    <span>{extraUi.changePhotoBtn}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleReplacePhoto(idx, e)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <div className="p-3 space-y-2 text-xs">
+                  <div>
+                    <label className="text-[10px] font-bold text-charcoal-600 block mb-0.5">
+                      {extraUi.itemNameForPhoto}
+                    </label>
+                    <input
+                      type="text"
+                      value={item.customTitle}
+                      placeholder={
+                        getLocalizedStorefrontGeneratorDefaults(category, ownerName, prefLanguage).catalog[idx % 3]?.name
+                      }
+                      onChange={(e) => updatePhotoMeta(idx, { customTitle: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-white rounded-lg border border-sand-300 text-xs font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2">
+                    <div>
+                      <label className="text-[10px] font-bold text-forest-900 block mb-0.5">
+                        {extraUi.preferredPriceShort}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={item.preferredPrice}
+                        onChange={(e) =>
+                          updatePhotoMeta(idx, { preferredPrice: Math.max(1, Number(e.target.value) || 1) })
+                        }
+                        className="w-full px-2.5 py-1.5 bg-white rounded-lg border border-sand-300 text-xs font-extrabold text-forest-900 focus:outline-none focus:border-forest-600"
+                      />
+                    </div>
+
+                    {isFoodCategory && (
+                      <div>
+                        <label className="text-[10px] font-bold text-forest-900 block mb-0.5">
+                          {extraUi.preferredRiceShort}
+                        </label>
+                        <select
+                          value={item.preferredRice || 'No Rice'}
+                          onChange={(e) => updatePhotoMeta(idx, { preferredRice: e.target.value })}
+                          className="w-full px-2 py-1.5 bg-white rounded-lg border border-sand-300 text-xs font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
+                        >
+                          {RICE_OPTION_KEYS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {translateRiceOption(opt, userLanguage)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
 
-            {uploadedImages.length < 5 && (
-              <label className="border-2 border-dashed border-sand-300 hover:border-forest-600 rounded-2xl aspect-square flex flex-col items-center justify-center p-2 text-center cursor-pointer bg-sand-50 hover:bg-forest-50/50 transition">
-                <Upload className="w-6 h-6 text-forest-700 mb-1" />
-                <span className="text-[11px] font-bold text-forest-900">{ui.generator.uploadPhoto}</span>
-                <span className="text-[9px] text-charcoal-400">{ui.generator.orClickPreset}</span>
+            {photoItems.length < 5 && (
+              <label className="border-2 border-dashed border-sand-300 hover:border-forest-600 rounded-2xl min-h-[220px] flex flex-col items-center justify-center p-4 text-center cursor-pointer bg-sand-50 hover:bg-forest-50/50 transition">
+                <Upload className="w-7 h-7 text-forest-700 mb-2" />
+                <span className="text-xs font-bold text-forest-900">{ui.generator.uploadPhoto}</span>
+                <span className="text-[10px] text-charcoal-500 mt-0.5">{ui.generator.orClickPreset}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -718,47 +843,70 @@ export const AIStorefrontGenerator: React.FC = () => {
                 <span>{ui.generator.savedImagesHeading}</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {previouslySavedCategoryImages.map((savedUrl, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => addPresetImage(savedUrl)}
-                    disabled={uploadedImages.includes(savedUrl) || uploadedImages.length >= 5}
-                    className="p-1 bg-white rounded-xl border border-emerald-200 disabled:opacity-45 hover:border-forest-600 transition flex items-center gap-2 pr-2.5"
-                  >
-                    <img
-                      src={savedUrl}
-                      alt="Saved"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = categoryFallback; }}
-                      className="w-8 h-8 rounded-lg object-cover"
-                    />
-                    <span className="text-[11px] font-semibold text-forest-900">+ {ui.common.add}</span>
-                  </button>
-                ))}
+                {previouslySavedCategoryImages.map((savedUrl, idx) => {
+                  const alreadyIn = photoItems.some(p => p.url === savedUrl);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => addPresetImage(savedUrl, '', 180, true)}
+                      disabled={alreadyIn}
+                      className="p-1.5 bg-white rounded-xl border border-emerald-200 disabled:opacity-45 hover:border-forest-600 transition flex items-center gap-2 pr-3"
+                    >
+                      <img
+                        src={savedUrl}
+                        alt="Saved"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = categoryFallback; }}
+                        className="w-9 h-9 rounded-lg object-cover"
+                      />
+                      <span className="text-[11px] font-semibold text-forest-900">+ {ui.common.add}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Category-Matched Sample Photos */}
-          <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 space-y-2.5">
+          {/* Category-Matched Sample Photos WITH REAL THUMBNAILS */}
+          <div className="p-4 bg-sand-50 rounded-2xl border border-sand-200 space-y-3">
             <div className="text-xs font-bold text-forest-900 flex items-center gap-1.5">
               <Lightbulb className="w-3.5 h-3.5 text-gold-500" />
               <span>{ui.generator.categoryPresetsHeading} {translateCategory(category, userLanguage)}:</span>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {categoryPresets.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => addPresetImage(preset.url)}
-                  disabled={uploadedImages.includes(preset.url) || uploadedImages.length >= 5}
-                  className="px-2.5 py-1.5 bg-white hover:bg-sand-100 disabled:opacity-50 text-charcoal-800 rounded-xl text-xs font-medium border border-sand-300 flex items-center gap-1.5 transition"
-                >
-                  <ImageIcon className="w-3.5 h-3.5 text-forest-700" />
-                  <span>+ {preset.name}</span>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {categoryPresets.map((preset) => {
+                const isAdded = photoItems.some(p => p.url === preset.url);
+                const localizedPresetTitle = preset.localizedNames[userLanguage] || preset.name;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      addPresetImage(
+                        preset.url,
+                        preset.localizedNames[prefLanguage] || preset.name,
+                        preset.defaultPrice,
+                        false,
+                        preset.defaultRiceOption
+                      )
+                    }
+                    disabled={isAdded}
+                    className="p-2 bg-white hover:bg-sand-100 disabled:opacity-50 text-left text-charcoal-800 rounded-xl text-xs font-medium border border-sand-300 flex items-center gap-2.5 transition"
+                  >
+                    <img
+                      src={preset.url}
+                      alt={localizedPresetTitle}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = preset.fallbackUrl; }}
+                      className="w-11 h-11 rounded-lg object-cover shrink-0 border border-sand-200"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[11px] text-forest-950 truncate">+ {localizedPresetTitle}</div>
+                      <div className="text-[10px] font-bold text-emerald-700">₹{preset.defaultPrice}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -773,7 +921,7 @@ export const AIStorefrontGenerator: React.FC = () => {
 
             <button
               onClick={() => setCurrentStep(3)}
-              disabled={uploadedImages.length === 0}
+              disabled={photoItems.length === 0}
               className="px-6 py-3 bg-forest-800 hover:bg-forest-900 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition"
             >
               <span>{ui.generator.continueStep3}</span>
@@ -853,6 +1001,9 @@ export const AIStorefrontGenerator: React.FC = () => {
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                     {ui.generator.aiGeneratedBadge}
                   </span>
+                  <label className="text-[11px] font-bold text-charcoal-600 block">
+                    {extraUi.restaurantOrBusinessLabel}
+                  </label>
                   <input
                     type="text"
                     value={generatedBrand.name}
@@ -892,13 +1043,13 @@ export const AIStorefrontGenerator: React.FC = () => {
               {/* Generated Products Catalog Preview */}
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-forest-950">
-                  {ui.generator.catalogHeading}
+                  {ui.generator.catalogHeading} ({generatedBrand.products.length})
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {generatedBrand.products.map((item, idx) => (
                     <div key={idx} className="bg-sand-50 rounded-2xl border border-sand-200 overflow-hidden shadow-xs flex flex-col justify-between">
-                      <div className="relative h-32 bg-sand-200">
+                      <div className="relative h-36 bg-sand-200">
                         <img
                           src={item.image}
                           alt={item.name}
@@ -908,33 +1059,83 @@ export const AIStorefrontGenerator: React.FC = () => {
                         <span className="absolute top-2 right-2 px-2 py-0.5 bg-gold-400 text-forest-950 text-[10px] font-extrabold rounded-md shadow">
                           {item.label}
                         </span>
+                        <label className="absolute bottom-2 left-2 px-2 py-1 bg-black/70 hover:bg-black/85 text-white rounded-lg text-[10px] font-semibold cursor-pointer flex items-center gap-1 transition">
+                          <Upload className="w-3 h-3 text-gold-300" />
+                          <span>{extraUi.changePhotoBtn}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              const url = await compressImageFileToDataUrl(file).catch(() => '');
+                              if (!url) return;
+                              persistSavedImagesForCategory(category, [url]);
+                              const next = [...generatedBrand.products];
+                              next[idx] = { ...next[idx], image: url, i18nKey: undefined };
+                              setGeneratedBrand({ ...generatedBrand, products: next });
+                            }}
+                            className="hidden"
+                          />
+                        </label>
                       </div>
 
-                      <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+                      <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
                         <div className="space-y-1.5">
                           <input
                             type="text"
                             value={item.name}
                             onChange={(e) => {
                               const next = [...generatedBrand.products];
-                              next[idx] = { ...next[idx], name: e.target.value };
+                              next[idx] = { ...next[idx], name: e.target.value, i18nKey: undefined };
                               setGeneratedBrand({ ...generatedBrand, products: next });
                             }}
                             className="w-full font-bold text-xs text-forest-950 bg-white px-2 py-1 rounded-lg border border-sand-300 focus:outline-none focus:border-forest-600"
                           />
-                          <p className="text-[11px] font-semibold text-forest-800">{item.hindiName}</p>
+                          {item.hindiName && (
+                            <p className="text-[11px] font-semibold text-forest-800">{item.hindiName}</p>
+                          )}
                           <p className="text-xs text-charcoal-600 line-clamp-2">{item.desc}</p>
+
+                          {isFoodCategory && (
+                            <div>
+                              <label className="text-[10px] font-bold text-forest-900 block mb-0.5">
+                                {extraUi.preferredRiceShort}
+                              </label>
+                              <select
+                                value={item.defaultRiceOption || 'No Rice'}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const next = [...generatedBrand.products];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    riceOptions: val === 'No Rice' ? undefined : FOOD_RICE_CHOICES,
+                                    defaultRiceOption: val === 'No Rice' ? undefined : val,
+                                  };
+                                  setGeneratedBrand({ ...generatedBrand, products: next });
+                                }}
+                                className="w-full px-2 py-1 bg-white rounded-lg border border-sand-300 text-[11px] font-semibold text-forest-950"
+                              >
+                                {RICE_OPTION_KEYS.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {translateRiceOption(opt, userLanguage)}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
                         </div>
 
                         <div className="pt-2 border-t border-sand-200 flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-[10px] text-charcoal-400 block">{ui.generator.suggestedPriceLabel}</span>
+                            <span className="text-[10px] text-charcoal-600 font-bold block">{extraUi.preferredPriceShort}</span>
                             <input
                               type="number"
                               min={1}
                               value={item.price}
                               onChange={(e) => {
-                                const price = Math.max(1, Number(e.target.value));
+                                const price = Math.max(1, Number(e.target.value) || 1);
                                 const next = [...generatedBrand.products];
                                 next[idx] = { ...next[idx], price };
                                 setGeneratedBrand({ ...generatedBrand, products: next });
@@ -985,6 +1186,12 @@ export const AIStorefrontGenerator: React.FC = () => {
           </div>
 
           <div className="space-y-2 max-w-md mx-auto">
+            {publishedStoreName && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-forest-50 text-forest-900 rounded-full text-xs font-extrabold border border-forest-200">
+                <StoreIcon className="w-3.5 h-3.5 text-terracotta-500" />
+                <span>{publishedStoreName}</span>
+              </div>
+            )}
             <h2 className="font-display font-black text-2xl sm:text-3xl text-forest-950">
               {ui.generator.liveTitle}
             </h2>

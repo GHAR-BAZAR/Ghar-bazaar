@@ -9,7 +9,8 @@ import {
   ExternalLink,
   X,
   Filter,
-  Mic
+  Mic,
+  Upload
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Product, ProductStatus } from '../types';
@@ -18,8 +19,17 @@ import { getUI, translateProductStatus } from '../utils/i18n';
 import {
   getCategoryFallbackImage,
   getCategoryPresets,
-  getPreviouslySavedImages
+  getPreviouslySavedImages,
+  persistSavedImagesForCategory
 } from '../utils/categoryMedia';
+import { compressImageFileToDataUrl } from '../utils/imageUpload';
+import {
+  FOOD_RICE_CHOICES,
+  getExtraUI,
+  getLocalizedProduct,
+  getLocalizedStore,
+  translateRiceOption
+} from '../utils/localizedCatalog';
 
 export const InventoryPage: React.FC = () => {
   const {
@@ -35,9 +45,12 @@ export const InventoryPage: React.FC = () => {
   } = useApp();
 
   const ui = getUI(userLanguage);
+  const extraUi = getExtraUI(userLanguage);
+  const locStore = getLocalizedStore(currentStore, userLanguage);
   const categoryPresets = getCategoryPresets(currentStore.category);
   const savedCategoryPhotos = getPreviouslySavedImages(currentStore.category, stores, products);
   const fallbackImg = getCategoryFallbackImage(currentStore.category);
+  const isFoodCategory = currentStore.category === 'Home Kitchen' || currentStore.category === 'Street Food';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -58,9 +71,14 @@ export const InventoryPage: React.FC = () => {
   const [formStock, setFormStock] = useState('25');
   const [formIsVeg, setFormIsVeg] = useState(true);
   const [formImageUrl, setFormImageUrl] = useState(savedCategoryPhotos[0] || categoryPresets[0]?.url || fallbackImg);
+  const [formIncludeRice, setFormIncludeRice] = useState<boolean>(isFoodCategory);
+  const [formDefaultRice, setFormDefaultRice] = useState<string>('Jeera Rice');
 
   const filteredProducts = currentStoreProducts.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const locProd = getLocalizedProduct(p, userLanguage);
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = p.name.toLowerCase().includes(q) ||
+      locProd.name.toLowerCase().includes(q) ||
       (p.hindiName && p.hindiName.includes(searchQuery));
     const matchesStatus = filterStatus === 'all' || p.status === filterStatus;
     return matchesSearch && matchesStatus;
@@ -82,6 +100,8 @@ export const InventoryPage: React.FC = () => {
     setFormStock('20');
     setFormIsVeg(true);
     setFormImageUrl(savedCategoryPhotos[0] || categoryPresets[0]?.url || fallbackImg);
+    setFormIncludeRice(isFoodCategory);
+    setFormDefaultRice('Jeera Rice');
     setIsAddModalOpen(true);
   };
 
@@ -97,12 +117,40 @@ export const InventoryPage: React.FC = () => {
     setFormStock(String(product.stockQuantity));
     setFormIsVeg(product.isVeg);
     setFormImageUrl(product.imageUrl || fallbackImg);
+    const hasRice = Boolean(product.riceOptions && product.riceOptions.length > 0);
+    setFormIncludeRice(hasRice);
+    setFormDefaultRice(product.defaultRiceOption || product.riceOptions?.[0] || 'Jeera Rice');
     setIsAddModalOpen(true);
+  };
+
+  const handleModalImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      persistSavedImagesForCategory(currentStore.category, [dataUrl]);
+      setFormImageUrl(dataUrl);
+      setToastText(extraUi.uploadedSuccessfully);
+      setTimeout(() => setToastText(null), 2500);
+    } catch {
+      // ignore failed read
+    }
   };
 
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim() || !formPrice) return;
+
+    const riceFields = formIncludeRice
+      ? {
+          riceOptions: FOOD_RICE_CHOICES,
+          defaultRiceOption: formDefaultRice || 'Jeera Rice',
+        }
+      : {
+          riceOptions: undefined,
+          defaultRiceOption: undefined,
+        };
 
     if (editingProduct) {
       updateProduct(editingProduct.id, {
@@ -116,6 +164,7 @@ export const InventoryPage: React.FC = () => {
         stockQuantity: Number(formStock),
         isVeg: formIsVeg,
         imageUrl: formImageUrl || fallbackImg,
+        ...riceFields,
       });
       setToastText(`${ui.common.update}: "${formName}"`);
     } else {
@@ -133,7 +182,8 @@ export const InventoryPage: React.FC = () => {
         imageUrl: formImageUrl || fallbackImg,
         status: 'available',
         rating: 5.0,
-        tags: ['Freshly Added']
+        tags: ['Freshly Added'],
+        ...riceFields,
       });
       setToastText(`${ui.common.add}: "${formName}"`);
     }
@@ -226,7 +276,7 @@ export const InventoryPage: React.FC = () => {
             {ui.inventory.title}
           </h1>
           <p className="text-xs sm:text-sm text-charcoal-600 mt-1">
-            {ui.inventory.subtitle}
+            <strong className="text-forest-900">{locStore.name}</strong> • {ui.inventory.subtitle}
           </p>
         </div>
 
@@ -329,6 +379,7 @@ export const InventoryPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-sand-200">
               {filteredProducts.map(product => {
+                const locProd = getLocalizedProduct(product, userLanguage);
                 const profit = product.costToProduce ? product.price - product.costToProduce : null;
                 const margin = product.costToProduce ? Math.round((profit! / product.price) * 100) : null;
 
@@ -338,7 +389,7 @@ export const InventoryPage: React.FC = () => {
                       <div className="flex items-center gap-3">
                         <img
                           src={product.imageUrl || fallbackImg}
-                          alt={product.name}
+                          alt={locProd.name}
                           onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
                           className="w-12 h-12 rounded-xl object-cover border border-sand-300 shrink-0"
                         />
@@ -346,16 +397,16 @@ export const InventoryPage: React.FC = () => {
                           <div className="flex items-center gap-1.5">
                             <span className={`w-2.5 h-2.5 rounded-full ${product.isVeg ? 'bg-emerald-600' : 'bg-red-600'}`} />
                             <div className="font-bold text-xs text-charcoal-900 truncate">
-                              {product.name}
+                              {locProd.name}
                             </div>
                           </div>
-                          {product.hindiName && (
+                          {locProd.subtitle && (
                             <div className="text-[11px] text-forest-800 font-medium">
-                              {product.hindiName}
+                              {locProd.subtitle}
                             </div>
                           )}
                           <div className="text-[10px] text-charcoal-400 truncate max-w-xs">
-                            {product.description}
+                            {locProd.description}
                           </div>
                         </div>
                       </div>
@@ -363,13 +414,13 @@ export const InventoryPage: React.FC = () => {
 
                     <td className="py-3.5 px-5 text-charcoal-700 font-medium">
                       <span className="px-2 py-0.5 bg-sand-100 rounded-md text-[11px]">
-                        {product.category}
+                        {locProd.category}
                       </span>
                     </td>
 
                     <td className="py-3.5 px-5">
                       <span className="font-bold text-sm text-forest-900">₹{product.price}</span>
-                      <span className="text-[10px] text-charcoal-400 block">/ {product.unit}</span>
+                      <span className="text-[10px] text-charcoal-400 block">/ {locProd.unit}</span>
                     </td>
 
                     <td className="py-3.5 px-5">
@@ -538,10 +589,28 @@ export const InventoryPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Business-specific / saved quick image picker */}
-              <div className="space-y-2">
-                <label className="font-bold text-charcoal-800 block">{ui.inventory.savedAndCategoryPhotos}</label>
-                <div className="flex flex-wrap gap-2">
+              {/* Business-specific / saved quick image picker + device upload */}
+              <div className="space-y-2.5 p-3 bg-sand-50 rounded-2xl border border-sand-200">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-bold text-charcoal-800 block">{ui.inventory.savedAndCategoryPhotos}</label>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-[11px] font-bold cursor-pointer transition shadow-xs">
+                    <Upload className="w-3.5 h-3.5 text-gold-300" />
+                    <span>{extraUi.uploadPhotoBtn}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleModalImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <img
+                    src={formImageUrl || fallbackImg}
+                    alt="Selected"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
+                    className="w-14 h-14 rounded-xl object-cover border-2 border-forest-700 shrink-0 bg-white"
+                  />
                   {quickImageOptions.map((imgUrl, idx) => (
                     <button
                       key={idx}
@@ -549,8 +618,8 @@ export const InventoryPage: React.FC = () => {
                       onClick={() => setFormImageUrl(imgUrl)}
                       className={`p-1 rounded-xl border transition ${
                         formImageUrl === imgUrl
-                          ? 'border-forest-800 ring-2 ring-forest-300'
-                          : 'border-sand-300 opacity-80 hover:opacity-100'
+                          ? 'border-forest-800 ring-2 ring-forest-300 bg-white'
+                          : 'border-sand-300 opacity-85 hover:opacity-100 bg-white'
                       }`}
                     >
                       <img
@@ -567,8 +636,42 @@ export const InventoryPage: React.FC = () => {
                   type="text"
                   value={formImageUrl}
                   onChange={(e) => setFormImageUrl(e.target.value)}
-                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 focus:outline-none focus:border-forest-600 font-mono text-[11px]"
+                  className="w-full px-3 py-2 bg-white rounded-xl border border-sand-300 focus:outline-none focus:border-forest-600 font-mono text-[11px]"
                 />
+              </div>
+
+              {/* Food Preferred Rice Option */}
+              <div className="p-3 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="includeRiceCheck"
+                    checked={formIncludeRice}
+                    onChange={(e) => setFormIncludeRice(e.target.checked)}
+                    className="w-4 h-4 text-emerald-600 rounded focus:ring-forest-500"
+                  />
+                  <label htmlFor="includeRiceCheck" className="font-bold text-forest-950 cursor-pointer">
+                    {extraUi.riceChoicesLabel}
+                  </label>
+                </div>
+                {formIncludeRice && (
+                  <div>
+                    <label className="text-[11px] font-bold text-forest-900 block mb-1">
+                      {extraUi.preferredRiceShort}
+                    </label>
+                    <select
+                      value={formDefaultRice}
+                      onChange={(e) => setFormDefaultRice(e.target.value)}
+                      className="w-full px-3 py-2 bg-white rounded-xl border border-emerald-300 text-xs font-semibold text-forest-950"
+                    >
+                      {FOOD_RICE_CHOICES.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {translateRiceOption(opt, userLanguage)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2 pt-1">

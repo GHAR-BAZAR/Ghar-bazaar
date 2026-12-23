@@ -4,6 +4,12 @@ import { useApp } from '../../context/AppContext';
 import { Store, OrderMode } from '../../types';
 import { QRCodeSVG } from 'qrcode.react';
 import { getUI } from '../../utils/i18n';
+import {
+  getExtraUI,
+  getLocalizedProduct,
+  getLocalizedStore,
+  translateRiceOption
+} from '../../utils/localizedCatalog';
 
 interface Props {
   store: Store;
@@ -14,6 +20,8 @@ interface Props {
 export const CartDrawer: React.FC<Props> = ({ store, isOpen, onClose }) => {
   const { cart, updateCartQuantity, clearCart, cartTotal, recordSale, userLanguage } = useApp();
   const ui = getUI(userLanguage);
+  const extraUi = getExtraUI(userLanguage);
+  const locStore = getLocalizedStore(store, userLanguage);
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -32,13 +40,19 @@ export const CartDrawer: React.FC<Props> = ({ store, isOpen, onClose }) => {
     if (cart.length === 0) return;
 
     const itemsSummary = cart
-      .map(item => `• ${item.quantity}x ${item.product.name} (₹${item.product.price * item.quantity})`)
+      .map(item => {
+        const lp = getLocalizedProduct(item.product, userLanguage);
+        const riceTxt = item.selectedRice && item.selectedRice !== 'No Rice'
+          ? ` [${translateRiceOption(item.selectedRice, userLanguage)}]`
+          : '';
+        return `• ${item.quantity}x ${lp.name}${riceTxt} (₹${item.product.price * item.quantity})`;
+      })
       .join('\n');
 
     const cleanVendorPhone = store.phone.replace(/[^0-9]/g, '');
     const message =
 `*New Order via Ghar Bazaar* 🛍️
-*Store:* ${store.name}
+*Store:* ${locStore.name}
 -----------------------------
 *Items Ordered:*
 ${itemsSummary}
@@ -67,7 +81,8 @@ ${itemsSummary}
         productId: i.product.id,
         name: i.product.name,
         quantity: i.quantity,
-        price: i.product.price
+        price: i.product.price,
+        selectedRice: i.selectedRice,
       }))
     });
 
@@ -96,7 +111,8 @@ ${itemsSummary}
         productId: i.product.id,
         name: i.product.name,
         quantity: i.quantity,
-        price: i.product.price
+        price: i.product.price,
+        selectedRice: i.selectedRice,
       }))
     });
 
@@ -126,7 +142,7 @@ ${itemsSummary}
               <ShoppingBag className="w-5 h-5 text-gold-300" />
               <div>
                 <h3 className="font-bold text-base sm:text-lg">{ui.cart.title}</h3>
-                <p className="text-xs text-sage-200">{store.name}</p>
+                <p className="text-xs text-sage-200">{locStore.name}</p>
               </div>
             </div>
             <button
@@ -194,23 +210,30 @@ ${itemsSummary}
             ) : (
               <>
                 <div className="divide-y divide-sand-200">
-                  {cart.map(item => (
-                    <div key={item.product.id} className="py-3 flex items-center justify-between gap-3">
+                  {cart.map(item => {
+                    const lp = getLocalizedProduct(item.product, userLanguage);
+                    return (
+                    <div key={`${item.product.id}-${item.selectedRice || 'default'}`} className="py-3 flex items-center justify-between gap-3">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className={`w-2.5 h-2.5 rounded-full ${item.product.isVeg ? 'bg-emerald-600' : 'bg-red-600'}`} />
                           <h4 className="text-sm font-semibold text-charcoal-900 truncate">
-                            {item.product.name}
+                            {lp.name}
                           </h4>
                         </div>
+                        {item.selectedRice && item.selectedRice !== 'No Rice' && (
+                          <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                            {extraUi.withRicePrefix}: {translateRiceOption(item.selectedRice, userLanguage)}
+                          </p>
+                        )}
                         <p className="text-xs text-charcoal-500 font-medium mt-0.5">
-                          ₹{item.product.price} / {item.product.unit}
+                          ₹{item.product.price} / {lp.unit}
                         </p>
                       </div>
 
                       <div className="flex items-center bg-sand-100 rounded-lg border border-sand-300 p-0.5">
                         <button
-                          onClick={() => updateCartQuantity(item.product.id, item.quantity - 1)}
+                          onClick={() => updateCartQuantity(item.product.id, item.quantity - 1, item.selectedRice)}
                           className="p-1 rounded text-charcoal-600 hover:bg-white transition"
                         >
                           <Minus className="w-3.5 h-3.5" />
@@ -219,7 +242,7 @@ ${itemsSummary}
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateCartQuantity(item.product.id, item.quantity + 1)}
+                          onClick={() => updateCartQuantity(item.product.id, item.quantity + 1, item.selectedRice)}
                           className="p-1 rounded text-charcoal-600 hover:bg-white transition"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -232,7 +255,8 @@ ${itemsSummary}
                         </p>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Order Mode */}

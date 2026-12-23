@@ -12,7 +12,8 @@ import {
   CheckCircle2,
   ArrowUpRight,
   Globe,
-  BookOpen
+  BookOpen,
+  Edit3
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -27,6 +28,12 @@ import {
 import { QRCodeModal } from '../components/common/QRCodeModal';
 import { DisclaimerBanner } from '../components/common/DisclaimerBanner';
 import { getUI, translateOrderStatus, translateProductStatus } from '../utils/i18n';
+import {
+  getExtraUI,
+  getLocalizedProduct,
+  getLocalizedStore,
+  translateRiceOption
+} from '../utils/localizedCatalog';
 
 export const VendorDashboard: React.FC = () => {
   const {
@@ -36,14 +43,22 @@ export const VendorDashboard: React.FC = () => {
     currentStoreTransactions,
     recordSale,
     updateOrderStatus,
+    updateStore,
     toggleStoreONDC,
     userLanguage
   } = useApp();
 
   const ui = getUI(userLanguage);
+  const extraUi = getExtraUI(userLanguage);
+  const locStore = getLocalizedStore(currentStore, userLanguage);
 
   const [showQR, setShowQR] = useState(false);
   const [showRecordSaleModal, setShowRecordSaleModal] = useState(false);
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editTagline, setEditTagline] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  const [editStory, setEditStory] = useState('');
   const [saleAmount, setSaleAmount] = useState('');
   const [saleType, setSaleType] = useState<'Cash' | 'UPI'>('Cash');
   const [customerName, setCustomerName] = useState('');
@@ -88,6 +103,28 @@ export const VendorDashboard: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
+  const openEditProfile = () => {
+    setEditName(locStore.name);
+    setEditTagline(locStore.tagline);
+    setEditLocation(locStore.location);
+    setEditStory(locStore.story);
+    setShowEditProfileModal(true);
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editName.trim()) return;
+    updateStore(currentStore.id, {
+      name: editName.trim(),
+      tagline: editTagline.trim() || currentStore.tagline,
+      location: editLocation.trim() || currentStore.location,
+      story: editStory.trim() || currentStore.story,
+    });
+    setShowEditProfileModal(false);
+    setToastMessage(extraUi.profileUpdatedToast);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
   return (
     <div className="space-y-6">
       {toastMessage && (
@@ -107,9 +144,18 @@ export const VendorDashboard: React.FC = () => {
           <h2 className="font-display font-black text-2xl sm:text-3xl text-forest-950">
             {ui.common.greeting}, {currentStore.ownerName}!
           </h2>
-          <p className="text-xs sm:text-sm text-charcoal-600 max-w-xl">
-            {ui.vendorDashboard.welcomeSub} <strong className="text-forest-900">{currentStore.name}</strong>
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-charcoal-600 max-w-xl">
+            <span>{ui.vendorDashboard.welcomeSub}</span>
+            <strong className="text-forest-900">{locStore.name}</strong>
+            <button
+              type="button"
+              onClick={openEditProfile}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-sand-100 hover:bg-sand-200 text-forest-900 text-[11px] font-bold border border-sand-300 transition"
+            >
+              <Edit3 className="w-3 h-3" />
+              <span>{extraUi.editRestaurantBtn}</span>
+            </button>
+          </div>
         </div>
 
         <div className="relative z-10 flex flex-wrap gap-2.5">
@@ -288,7 +334,7 @@ export const VendorDashboard: React.FC = () => {
                 <div className="space-y-1.5">
                   {outOfStockProducts.slice(0, 3).map(p => (
                     <div key={p.id} className="text-xs text-charcoal-700 flex items-center justify-between gap-2">
-                      <span className="truncate">{p.name}</span>
+                      <span className="truncate">{getLocalizedProduct(p, userLanguage).name}</span>
                       <span className="text-[10px] font-bold text-amber-800 shrink-0">
                         {translateProductStatus(p.status, userLanguage)}
                       </span>
@@ -369,7 +415,16 @@ export const VendorDashboard: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-xs text-charcoal-600">
-                      {order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}
+                      {order.items
+                        .map(i => {
+                          const prod = currentStoreProducts.find(p => p.id === i.productId);
+                          const disp = prod ? getLocalizedProduct(prod, userLanguage).name : i.name;
+                          const rice = i.selectedRice && i.selectedRice !== 'No Rice'
+                            ? ` [${translateRiceOption(i.selectedRice, userLanguage)}]`
+                            : '';
+                          return `${i.quantity}x ${disp}${rice}`;
+                        })
+                        .join(', ')}
                     </p>
                     <p className="text-[11px] text-charcoal-400">
                       {order.createdAt} • {order.paymentMethod === 'UPI' ? ui.common.upi : ui.common.cash}
@@ -470,6 +525,68 @@ export const VendorDashboard: React.FC = () => {
                   className="w-1/2 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-900 text-white font-bold"
                 >
                   {ui.vendorDashboard.saveSaleBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showEditProfileModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-sand-200">
+            <h3 className="font-bold text-lg text-forest-950 mb-4">{extraUi.editRestaurantTitle}</h3>
+            <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">{extraUi.restaurantNameField}</label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 font-bold text-sm text-forest-950"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">{extraUi.taglineField}</label>
+                <input
+                  type="text"
+                  value={editTagline}
+                  onChange={(e) => setEditTagline(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">{extraUi.locationField}</label>
+                <input
+                  type="text"
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">{extraUi.storyField}</label>
+                <textarea
+                  rows={2}
+                  value={editStory}
+                  onChange={(e) => setEditStory(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEditProfileModal(false)}
+                  className="w-1/2 py-2.5 rounded-xl border border-sand-300 font-semibold text-charcoal-600"
+                >
+                  {ui.common.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="w-1/2 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-900 text-white font-bold"
+                >
+                  {extraUi.saveProfileBtn}
                 </button>
               </div>
             </form>

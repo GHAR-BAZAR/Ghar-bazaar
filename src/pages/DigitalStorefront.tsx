@@ -17,13 +17,21 @@ import {
   MessageCircle,
   Flag,
   CalendarClock,
-  X
+  X,
+  Edit3
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CartDrawer } from '../components/common/CartDrawer';
 import { QRCodeModal } from '../components/common/QRCodeModal';
-import { getUI, translateProductStatus } from '../utils/i18n';
+import { getUI, translateCategory, translateProductStatus } from '../utils/i18n';
 import { getCategoryFallbackImage } from '../utils/categoryMedia';
+import {
+  getExtraUI,
+  getLocalizedProduct,
+  getLocalizedStore,
+  translateMenuCategory,
+  translateRiceOption
+} from '../utils/localizedCatalog';
 
 export const DigitalStorefront: React.FC = () => {
   const { storeId } = useParams<{ storeId: string }>();
@@ -40,10 +48,13 @@ export const DigitalStorefront: React.FC = () => {
     addReport,
     favoriteStoreIds,
     toggleFavoriteStore,
+    updateStore,
+    userRole,
     userLanguage
   } = useApp();
 
   const ui = getUI(userLanguage);
+  const extraUi = getExtraUI(userLanguage);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -58,8 +69,14 @@ export const DigitalStorefront: React.FC = () => {
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('Hygiene or Quality Concern');
   const [reportDetails, setReportDetails] = useState('');
+  const [selectedRiceMap, setSelectedRiceMap] = useState<Record<string, string>>({});
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [editStoreName, setEditStoreName] = useState('');
+  const [editTagline, setEditTagline] = useState('');
+  const [editStory, setEditStory] = useState('');
 
   const store = stores.find(s => s.id === storeId) || stores[0];
+  const locStore = getLocalizedStore(store, userLanguage);
   const storeProducts = products.filter(p => p.storeId === store.id);
   const storeReviews = reviews.filter(r => r.storeId === store.id);
   const fallbackImg = getCategoryFallbackImage(store.category);
@@ -68,17 +85,48 @@ export const DigitalStorefront: React.FC = () => {
   const categories = ['All', ...new Set(storeProducts.map(p => p.category))];
 
   const filteredProducts = storeProducts.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (p.description && p.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+    const locProd = getLocalizedProduct(p, userLanguage);
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = p.name.toLowerCase().includes(q) ||
+      locProd.name.toLowerCase().includes(q) ||
+      locProd.description.toLowerCase().includes(q) ||
+      (p.description && p.description.toLowerCase().includes(q)) ||
       (p.hindiName && p.hindiName.includes(searchQuery));
     const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
     const matchesVeg = !vegOnly || p.isVeg;
     return matchesSearch && matchesCategory && matchesVeg;
   });
 
-  const getProductCartQuantity = (productId: string) => {
-    const item = cart.find(i => i.product.id === productId);
+  const getChosenRice = (productId: string, riceOptions?: string[], defaultRice?: string) => {
+    if (!riceOptions || riceOptions.length === 0) return undefined;
+    return selectedRiceMap[productId] || defaultRice || riceOptions[0];
+  };
+
+  const getProductCartQuantity = (productId: string, selectedRice?: string) => {
+    const item = cart.find(
+      i => i.product.id === productId && (i.selectedRice || '') === (selectedRice || '')
+    );
     return item ? item.quantity : 0;
+  };
+
+  const openEditStoreModal = () => {
+    setEditStoreName(locStore.name);
+    setEditTagline(locStore.tagline);
+    setEditStory(locStore.story);
+    setShowEditProfile(true);
+  };
+
+  const handleSaveStoreProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editStoreName.trim()) return;
+    updateStore(store.id, {
+      name: editStoreName.trim(),
+      tagline: editTagline.trim() || store.tagline,
+      story: editStory.trim() || store.story,
+    });
+    setShowEditProfile(false);
+    setToastText(extraUi.profileUpdatedToast);
+    setTimeout(() => setToastText(null), 2500);
   };
 
   const handleShare = () => {
@@ -175,7 +223,7 @@ export const DigitalStorefront: React.FC = () => {
       <div className="relative h-48 sm:h-64 lg:h-72 w-full overflow-hidden bg-forest-950">
         <img
           src={store.bannerUrl || fallbackImg}
-          alt={store.name}
+          alt={locStore.name}
           onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
           className="w-full h-full object-cover opacity-85"
         />
@@ -189,15 +237,18 @@ export const DigitalStorefront: React.FC = () => {
             <div className="flex items-start gap-4">
               <img
                 src={store.logoUrl || fallbackImg}
-                alt={store.name}
+                alt={locStore.name}
                 onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
                 className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-forest-600 shadow-md shrink-0 bg-sand-100"
               />
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="font-display font-black text-xl sm:text-2xl text-forest-950 leading-tight">
-                    {store.name}
+                    {locStore.name}
                   </h1>
+                  <span className="px-2 py-0.5 bg-sand-100 text-forest-800 border border-sand-300 rounded-md text-[10px] font-bold">
+                    {translateCategory(store.category, userLanguage)}
+                  </span>
                   {store.hygieneCertified && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md text-[10px] font-bold">
                       <ShieldCheck className="w-3 h-3 text-emerald-600" />
@@ -212,13 +263,13 @@ export const DigitalStorefront: React.FC = () => {
                 </div>
 
                 <p className="text-xs sm:text-sm text-charcoal-600 font-medium">
-                  {store.tagline}
+                  {locStore.tagline}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-charcoal-500 pt-1">
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-forest-700" />
-                    <span>{store.location}, {store.city}</span>
+                    <span>{locStore.location}, {locStore.city}</span>
                   </span>
                   <span className="flex items-center gap-1 font-bold text-forest-900">
                     <Star className="w-3.5 h-3.5 fill-gold-400 text-gold-400" />
@@ -233,7 +284,7 @@ export const DigitalStorefront: React.FC = () => {
 
             <div className="flex sm:flex-col gap-2 shrink-0">
               <a
-                href={`https://wa.me/${store.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Namaste ${store.name}!`)}`}
+                href={`https://wa.me/${store.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Namaste ${locStore.name}!`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
@@ -249,6 +300,17 @@ export const DigitalStorefront: React.FC = () => {
                 <QrCode className="w-4 h-4 text-forest-800" />
                 <span>{ui.storefront.scanQrUpi}</span>
               </button>
+
+              {userRole !== 'customer' && (
+                <button
+                  type="button"
+                  onClick={openEditStoreModal}
+                  className="flex-1 sm:flex-none px-4 py-1.5 bg-forest-50 hover:bg-forest-100 text-forest-900 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 border border-forest-200 transition"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>{extraUi.editRestaurantBtn}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -258,7 +320,7 @@ export const DigitalStorefront: React.FC = () => {
                 {ui.storefront.aboutVendor}
               </h4>
               <p className="text-xs sm:text-sm text-charcoal-700 leading-relaxed">
-                {store.story}
+                {locStore.story}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -319,7 +381,7 @@ export const DigitalStorefront: React.FC = () => {
                     : 'bg-sand-100 hover:bg-sand-200 text-charcoal-700'
                 }`}
               >
-                {cat === 'All' ? ui.common.all : cat}
+                {cat === 'All' ? ui.common.all : translateMenuCategory(cat, userLanguage)}
               </button>
             ))}
           </div>
@@ -328,7 +390,7 @@ export const DigitalStorefront: React.FC = () => {
         <div>
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-lg text-forest-950">
-              {selectedCategory === 'All' ? ui.common.all : selectedCategory}
+              {selectedCategory === 'All' ? ui.common.all : translateMenuCategory(selectedCategory, userLanguage)}
             </h3>
             <span className="text-xs text-charcoal-500 font-medium">
               {filteredProducts.length} {ui.storefront.itemsShowing}
@@ -343,7 +405,9 @@ export const DigitalStorefront: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredProducts.map(product => {
-                const qty = getProductCartQuantity(product.id);
+                const locProd = getLocalizedProduct(product, userLanguage);
+                const chosenRice = getChosenRice(product.id, product.riceOptions, product.defaultRiceOption);
+                const qty = getProductCartQuantity(product.id, chosenRice);
                 const isAvailable = product.status === 'available';
 
                 return (
@@ -355,7 +419,7 @@ export const DigitalStorefront: React.FC = () => {
                       <div className="relative h-44 w-full bg-sand-200 overflow-hidden">
                         <img
                           src={product.imageUrl || fallbackImg}
-                          alt={product.name}
+                          alt={locProd.name}
                           onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-100"
                         />
@@ -375,23 +439,47 @@ export const DigitalStorefront: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="p-4 space-y-1.5">
-                        <h4 className="font-bold text-sm sm:text-base text-forest-950 leading-snug">
-                          {product.name}
-                        </h4>
-                        {product.hindiName && (
-                          <p className="text-xs font-semibold text-forest-800">{product.hindiName}</p>
+                      <div className="p-4 space-y-2">
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-sm sm:text-base text-forest-950 leading-snug">
+                            {locProd.name}
+                          </h4>
+                          {locProd.subtitle && (
+                            <p className="text-xs font-semibold text-forest-800">{locProd.subtitle}</p>
+                          )}
+                          <p className="text-xs text-charcoal-600 line-clamp-2 leading-relaxed">
+                            {locProd.description}
+                          </p>
+                        </div>
+
+                        {/* Preferred Rice Option Selector on Food Dishes */}
+                        {product.riceOptions && product.riceOptions.length > 0 && (
+                          <div className="pt-1.5">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-forest-800 block mb-1">
+                              {extraUi.chooseRiceLabel}:
+                            </label>
+                            <select
+                              value={chosenRice || ''}
+                              onChange={(e) =>
+                                setSelectedRiceMap(prev => ({ ...prev, [product.id]: e.target.value }))
+                              }
+                              className="w-full px-2.5 py-1.5 bg-white rounded-xl border border-sand-300 text-xs font-semibold text-forest-950 focus:outline-none focus:border-forest-600"
+                            >
+                              {product.riceOptions.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {translateRiceOption(opt, userLanguage)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         )}
-                        <p className="text-xs text-charcoal-600 line-clamp-2 leading-relaxed">
-                          {product.description}
-                        </p>
                       </div>
                     </div>
 
                     <div className="p-4 pt-2 border-t border-sand-100 flex items-center justify-between">
                       <div>
                         <div className="text-base sm:text-lg font-black text-forest-950">₹{product.price}</div>
-                        <div className="text-[10px] text-charcoal-400">/ {product.unit}</div>
+                        <div className="text-[10px] text-charcoal-400">/ {locProd.unit}</div>
                       </div>
 
                       {!isAvailable ? (
@@ -400,17 +488,17 @@ export const DigitalStorefront: React.FC = () => {
                         </span>
                       ) : qty > 0 ? (
                         <div className="flex items-center bg-forest-800 text-white rounded-xl p-1 shadow-sm">
-                          <button onClick={() => updateCartQuantity(product.id, qty - 1)} className="p-1 hover:bg-forest-700 rounded-lg transition">
+                          <button onClick={() => updateCartQuantity(product.id, qty - 1, chosenRice)} className="p-1 hover:bg-forest-700 rounded-lg transition">
                             <Minus className="w-3.5 h-3.5" />
                           </button>
                           <span className="w-7 text-center text-xs font-bold">{qty}</span>
-                          <button onClick={() => updateCartQuantity(product.id, qty + 1)} className="p-1 hover:bg-forest-700 rounded-lg transition">
+                          <button onClick={() => updateCartQuantity(product.id, qty + 1, chosenRice)} className="p-1 hover:bg-forest-700 rounded-lg transition">
                             <Plus className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       ) : (
                         <button
-                          onClick={() => addToCart(product)}
+                          onClick={() => addToCart(product, chosenRice)}
                           className="px-4 py-2 bg-forest-800 hover:bg-forest-900 text-white rounded-xl text-xs font-bold flex items-center gap-1 shadow-sm transition transform active:scale-95"
                         >
                           <Plus className="w-3.5 h-3.5 text-gold-300" />
@@ -577,6 +665,65 @@ export const DigitalStorefront: React.FC = () => {
               <button type="submit" className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold">
                 {ui.storefront.submitReportBtn}
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Edit Restaurant / Store Profile Modal */}
+      {showEditProfile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-sand-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-sand-200 pb-3">
+              <h4 className="font-bold text-base text-forest-950">{extraUi.editRestaurantTitle}</h4>
+              <button onClick={() => setShowEditProfile(false)} className="text-charcoal-400 hover:text-charcoal-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveStoreProfile} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">{extraUi.restaurantNameField}</label>
+                <input
+                  type="text"
+                  required
+                  value={editStoreName}
+                  onChange={(e) => setEditStoreName(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300 font-bold text-forest-950"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">{extraUi.taglineField}</label>
+                <input
+                  type="text"
+                  value={editTagline}
+                  onChange={(e) => setEditTagline(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-charcoal-800 block mb-1">{extraUi.storyField}</label>
+                <textarea
+                  rows={3}
+                  value={editStory}
+                  onChange={(e) => setEditStory(e.target.value)}
+                  className="w-full px-3 py-2 bg-sand-50 rounded-xl border border-sand-300"
+                />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEditProfile(false)}
+                  className="w-1/2 py-2.5 rounded-xl border border-sand-300 font-semibold text-charcoal-600"
+                >
+                  {ui.common.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="w-1/2 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-900 text-white font-bold"
+                >
+                  {extraUi.saveProfileBtn}
+                </button>
+              </div>
             </form>
           </div>
         </div>

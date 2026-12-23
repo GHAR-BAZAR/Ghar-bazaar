@@ -17,6 +17,7 @@ import { BusinessCategory, Store as StoreType } from '../types';
 import { DisclaimerBanner } from '../components/common/DisclaimerBanner';
 import { getUI, translateCategory } from '../utils/i18n';
 import { getCategoryFallbackImage } from '../utils/categoryMedia';
+import { getLocalizedStore } from '../utils/localizedCatalog';
 
 export const ExploreBusinessesPage: React.FC = () => {
   const { stores, userLanguage, favoriteStoreIds, toggleFavoriteStore } = useApp();
@@ -68,8 +69,11 @@ export const ExploreBusinessesPage: React.FC = () => {
 
   const filteredStores = stores.filter((s, idx) => {
     const q = searchQuery.toLowerCase();
+    const loc = getLocalizedStore(s, userLanguage);
     const matchesSearch = s.name.toLowerCase().includes(q) ||
+      loc.name.toLowerCase().includes(q) ||
       s.tagline.toLowerCase().includes(q) ||
+      loc.tagline.toLowerCase().includes(q) ||
       s.ownerName.toLowerCase().includes(q) ||
       s.city.toLowerCase().includes(q) ||
       s.location.toLowerCase().includes(q);
@@ -225,12 +229,12 @@ export const ExploreBusinessesPage: React.FC = () => {
                   }`}>
                     <img
                       src={store.logoUrl || fallback}
-                      alt={store.name}
+                      alt={getLocalizedStore(store, userLanguage).name}
                       onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallback; }}
                       className="w-7 h-7 rounded-lg object-cover"
                     />
                     <div className="text-left hidden sm:block">
-                      <div className="font-bold text-[11px] truncate max-w-[110px]">{store.name}</div>
+                      <div className="font-bold text-[11px] truncate max-w-[110px]">{getLocalizedStore(store, userLanguage).name}</div>
                       <div className="text-[9px] opacity-75">{coords.distanceKm} {ui.explore.awaySuffix}</div>
                     </div>
                   </div>
@@ -243,13 +247,13 @@ export const ExploreBusinessesPage: React.FC = () => {
                 <div className="flex items-start gap-3">
                   <img
                     src={selectedPinStore.logoUrl || getCategoryFallbackImage(selectedPinStore.category)}
-                    alt={selectedPinStore.name}
+                    alt={getLocalizedStore(selectedPinStore, userLanguage).name}
                     onError={(e) => { (e.currentTarget as HTMLImageElement).src = getCategoryFallbackImage(selectedPinStore.category); }}
                     className="w-12 h-12 rounded-xl object-cover border border-sand-200"
                   />
                   <div className="min-w-0 flex-1">
-                    <h4 className="font-bold text-xs text-forest-950 truncate">{selectedPinStore.name}</h4>
-                    <p className="text-[10px] text-charcoal-500 truncate">{selectedPinStore.location}</p>
+                    <h4 className="font-bold text-xs text-forest-950 truncate">{getLocalizedStore(selectedPinStore, userLanguage).name}</h4>
+                    <p className="text-[10px] text-charcoal-500 truncate">{getLocalizedStore(selectedPinStore, userLanguage).location}</p>
                     <div className="flex items-center gap-1 text-[11px] font-bold text-forest-900 mt-1">
                       <Star className="w-3 h-3 fill-gold-400 text-gold-400" />
                       <span>{selectedPinStore.rating} ({selectedPinStore.reviewCount})</span>
@@ -295,6 +299,7 @@ export const ExploreBusinessesPage: React.FC = () => {
             const fallback = getCategoryFallbackImage(store.category);
             const isFav = favoriteStoreIds.includes(store.id);
             const geo = getStoreGeo(store, idx);
+            const locStore = getLocalizedStore(store, userLanguage);
 
             return (
               <div
@@ -305,7 +310,7 @@ export const ExploreBusinessesPage: React.FC = () => {
                   <div className="relative h-48 w-full overflow-hidden bg-sand-200">
                     <img
                       src={store.bannerUrl || fallback}
-                      alt={store.name}
+                      alt={locStore.name}
                       onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallback; }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-100"
                     />
@@ -343,7 +348,7 @@ export const ExploreBusinessesPage: React.FC = () => {
                     <div className="flex items-center gap-3 -mt-10 mb-2 relative z-10">
                       <img
                         src={store.logoUrl || fallback}
-                        alt={store.name}
+                        alt={locStore.name}
                         onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallback; }}
                         className="w-14 h-14 rounded-2xl object-cover border-2 border-white shadow-md bg-white"
                       />
@@ -359,16 +364,16 @@ export const ExploreBusinessesPage: React.FC = () => {
                     </div>
 
                     <h3 className="font-bold text-base text-forest-950 group-hover:text-forest-800 transition-colors leading-tight">
-                      {store.name}
+                      {locStore.name}
                     </h3>
 
                     <p className="text-xs text-charcoal-600 line-clamp-2">
-                      {store.tagline}
+                      {locStore.tagline}
                     </p>
 
                     <div className="flex items-center gap-1.5 text-xs text-charcoal-500 pt-1">
                       <MapPin className="w-3.5 h-3.5 text-forest-700 shrink-0" />
-                      <span className="truncate">{store.location}, {store.city}</span>
+                      <span className="truncate">{locStore.location}, {locStore.city}</span>
                     </div>
                   </div>
                 </div>

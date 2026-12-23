@@ -28,6 +28,9 @@ export interface Product {
   costToProduce?: number;
   rating?: number;
   tags?: string[];
+  riceOptions?: string[];
+  defaultRiceOption?: string;
+  i18nKey?: string;
 }
 
 export interface Store {
@@ -59,6 +62,7 @@ export interface Store {
 export interface CartItem {
   product: Product;
   quantity: number;
+  selectedRice?: string;
 }
 
 export interface OrderItem {
@@ -66,6 +70,7 @@ export interface OrderItem {
   name: string;
   quantity: number;
   price: number;
+  selectedRice?: string;
 }
 
 export type OrderMode = 'Instant' | 'Pre-Order' | 'Weekly Subscription' | 'Monthly Tiffin';

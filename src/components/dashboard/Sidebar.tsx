@@ -21,6 +21,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { getUI, translateCategory } from '../../utils/i18n';
 import { getCategoryFallbackImage } from '../../utils/categoryMedia';
+import { getLocalizedStore } from '../../utils/localizedCatalog';
 
 interface NavItem {
   to: string;
@@ -114,13 +115,13 @@ export const Sidebar: React.FC = () => {
           <div className="p-3 bg-forest-800/80 rounded-2xl border border-forest-700/60 flex items-center gap-3">
             <img
               src={currentStore.logoUrl || fallbackImg}
-              alt={currentStore.name}
+              alt={getLocalizedStore(currentStore, userLanguage).name}
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackImg; }}
               className="w-10 h-10 rounded-xl object-cover border border-forest-600 shrink-0"
             />
             <div className="min-w-0 flex-1">
               <h4 className="font-bold text-sm text-sand-50 truncate leading-tight">
-                {currentStore.name}
+                {getLocalizedStore(currentStore, userLanguage).name}
               </h4>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />

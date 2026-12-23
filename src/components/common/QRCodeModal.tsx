@@ -4,6 +4,7 @@ import { X, Copy, Check, Printer, Share2, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Store } from '../../types';
 import { getUI } from '../../utils/i18n';
+import { getLocalizedStore } from '../../utils/localizedCatalog';
 
 interface Props {
   store: Store;
@@ -15,6 +16,7 @@ export const QRCodeModal: React.FC<Props> = ({ store, isOpen, onClose }) => {
   const [copied, setCopied] = useState(false);
   const { userLanguage } = useApp();
   const ui = getUI(userLanguage);
+  const locStore = getLocalizedStore(store, userLanguage);
 
   if (!isOpen) return null;
 
@@ -39,10 +41,10 @@ export const QRCodeModal: React.FC<Props> = ({ store, isOpen, onClose }) => {
         <div className="bg-forest-800 text-white p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-forest-700 flex items-center justify-center text-gold-300 font-bold border border-forest-600">
-              {store.name.charAt(0)}
+              {locStore.name.charAt(0)}
             </div>
             <div>
-              <h3 className="font-bold text-lg leading-tight">{store.name}</h3>
+              <h3 className="font-bold text-lg leading-tight">{locStore.name}</h3>
               <p className="text-xs text-sage-200">{ui.qr.subtitle}</p>
             </div>
           </div>
@@ -103,7 +105,7 @@ export const QRCodeModal: React.FC<Props> = ({ store, isOpen, onClose }) => {
             </button>
 
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(`${store.name}: ${storeUrl}`)}`}
+              href={`https://wa.me/?text=${encodeURIComponent(`${locStore.name}: ${storeUrl}`)}`}
               target="_blank"
               rel="noopener noreferrer"
               className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition"

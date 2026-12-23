@@ -13,6 +13,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { UserRole, Language } from '../../types';
 import { getDashboardPathForRole, getUI, translateCategory } from '../../utils/i18n';
+import { getLocalizedStore } from '../../utils/localizedCatalog';
 
 export const Navbar: React.FC = () => {
   const {
@@ -101,7 +102,7 @@ export const Navbar: React.FC = () => {
                   className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold bg-sand-100 hover:bg-sand-200 text-forest-900 rounded-xl border border-sand-300 transition"
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="truncate max-w-[140px]">{currentStore.name}</span>
+                  <span className="truncate max-w-[140px]">{getLocalizedStore(currentStore, userLanguage).name}</span>
                   <ChevronDown className="w-3.5 h-3.5 text-charcoal-500" />
                 </button>
 
@@ -110,7 +111,9 @@ export const Navbar: React.FC = () => {
                     <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-charcoal-400 tracking-wider">
                       {ui.nav.switchStore}
                     </div>
-                    {stores.map(store => (
+                    {stores.map(store => {
+                      const locStore = getLocalizedStore(store, userLanguage);
+                      return (
                       <button
                         key={store.id}
                         onClick={() => {
@@ -122,14 +125,15 @@ export const Navbar: React.FC = () => {
                         }`}
                       >
                         <div>
-                          <div>{store.name}</div>
+                          <div>{locStore.name}</div>
                           <div className="text-[10px] text-charcoal-400">
-                            {translateCategory(store.category, userLanguage)} • {store.city}
+                            {translateCategory(store.category, userLanguage)} • {locStore.city}
                           </div>
                         </div>
                         {currentStoreId === store.id && <Check className="w-3.5 h-3.5 text-forest-800" />}
                       </button>
-                    ))}
+                      );
+                    })}
                     <div className="border-t border-sand-200 mt-2 pt-2 px-2">
                       <Link
                         to="/generator"

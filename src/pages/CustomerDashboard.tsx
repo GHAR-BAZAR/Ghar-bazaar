@@ -17,6 +17,12 @@ import {
 import { useApp } from '../context/AppContext';
 import { getUI, translateCategory, translateOrderStatus } from '../utils/i18n';
 import { getCategoryFallbackImage } from '../utils/categoryMedia';
+import {
+  getExtraUI,
+  getLocalizedProduct,
+  getLocalizedStore,
+  translateRiceOption
+} from '../utils/localizedCatalog';
 
 export const CustomerDashboard: React.FC = () => {
   const {
@@ -34,6 +40,7 @@ export const CustomerDashboard: React.FC = () => {
 
   const navigate = useNavigate();
   const ui = getUI(userLanguage);
+  const extraUi = getExtraUI(userLanguage);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const activeOrders = orders.filter(o => o.status !== 'Delivered');
@@ -48,7 +55,7 @@ export const CustomerDashboard: React.FC = () => {
       const prod = products.find(p => p.id === item.productId);
       if (prod && prod.status === 'available') {
         for (let i = 0; i < item.quantity; i++) {
-          addToCart(prod);
+          addToCart(prod, item.selectedRice);
         }
         added += item.quantity;
       }
@@ -184,6 +191,7 @@ export const CustomerDashboard: React.FC = () => {
             <div className="space-y-4">
               {orders.map(order => {
                 const store = stores.find(s => s.id === order.storeId);
+                const locOrderStore = store ? getLocalizedStore(store, userLanguage) : null;
                 const step = getOrderProgressStep(order.status);
                 const storeFallback = getCategoryFallbackImage(store?.category || 'Home Kitchen');
 
@@ -193,13 +201,13 @@ export const CustomerDashboard: React.FC = () => {
                       <div className="flex items-center gap-3">
                         <img
                           src={store?.logoUrl || storeFallback}
-                          alt={store?.name || 'Store'}
+                          alt={locOrderStore?.name || 'Store'}
                           onError={(e) => { (e.currentTarget as HTMLImageElement).src = storeFallback; }}
                           className="w-11 h-11 rounded-xl object-cover border border-sand-300"
                         />
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm text-forest-950">{store?.name || order.storeId}</span>
+                            <span className="font-bold text-sm text-forest-950">{locOrderStore?.name || order.storeId}</span>
                             <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-sand-300 text-charcoal-500">
                               {order.id}
                             </span>
@@ -237,11 +245,20 @@ export const CustomerDashboard: React.FC = () => {
                     {/* Items & Quick Metadata */}
                     <div className="text-xs text-charcoal-700 bg-white p-2.5 rounded-xl border border-sand-200 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        {order.items.map((item, idx) => (
-                          <span key={idx} className="mr-3 font-medium">
-                            {item.quantity}x {item.name}
-                          </span>
-                        ))}
+                        {order.items.map((item, idx) => {
+                          const prod = products.find(p => p.id === item.productId);
+                          const dispName = prod ? getLocalizedProduct(prod, userLanguage).name : item.name;
+                          return (
+                            <span key={idx} className="mr-3 font-medium">
+                              {item.quantity}x {dispName}
+                              {item.selectedRice && item.selectedRice !== 'No Rice' && (
+                                <span className="text-emerald-700 ml-1">
+                                  ({extraUi.withRicePrefix}: {translateRiceOption(item.selectedRice, userLanguage)})
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
                       </div>
                       <span className="text-[11px] font-semibold text-forest-800">
                         {ui.customerDashboard.paymentLabel}: {order.paymentMethod === 'UPI' ? ui.common.upi : ui.common.cash}
@@ -303,20 +320,21 @@ export const CustomerDashboard: React.FC = () => {
               <div className="space-y-3">
                 {favoriteStores.map(store => {
                   const fallback = getCategoryFallbackImage(store.category);
+                  const locStore = getLocalizedStore(store, userLanguage);
                   return (
                     <div key={store.id} className="p-3.5 bg-sand-50 rounded-2xl border border-sand-200 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <img
                           src={store.logoUrl || fallback}
-                          alt={store.name}
+                          alt={locStore.name}
                           onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallback; }}
                           className="w-12 h-12 rounded-xl object-cover border border-sand-300 shrink-0"
                         />
                         <div className="min-w-0">
-                          <h4 className="font-bold text-sm text-forest-950 truncate">{store.name}</h4>
+                          <h4 className="font-bold text-sm text-forest-950 truncate">{locStore.name}</h4>
                           <div className="text-[11px] text-charcoal-500 truncate flex items-center gap-1">
                             <MapPin className="w-3 h-3 text-forest-700 shrink-0" />
-                            <span>{store.city}</span>
+                            <span>{locStore.city}</span>
                             <span>•</span>
                             <Star className="w-3 h-3 fill-gold-400 text-gold-400 shrink-0" />
                             <span>{store.rating}</span>
@@ -366,19 +384,20 @@ export const CustomerDashboard: React.FC = () => {
               {stores.slice(0, 3).map(store => {
                 const isFav = favoriteStoreIds.includes(store.id);
                 const fallback = getCategoryFallbackImage(store.category);
+                const locStore = getLocalizedStore(store, userLanguage);
                 return (
                   <div key={store.id} className="p-3 rounded-2xl border border-sand-200 hover:bg-sand-50 transition flex items-center justify-between gap-2">
                     <Link to={`/store/${store.id}`} className="flex items-center gap-2.5 min-w-0 flex-1">
                       <img
                         src={store.logoUrl || fallback}
-                        alt={store.name}
+                        alt={locStore.name}
                         onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallback; }}
                         className="w-10 h-10 rounded-xl object-cover shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-forest-950 truncate">{store.name}</div>
+                        <div className="font-bold text-xs text-forest-950 truncate">{locStore.name}</div>
                         <div className="text-[10px] text-charcoal-500 truncate">
-                          {translateCategory(store.category, userLanguage)} • {store.city}
+                          {translateCategory(store.category, userLanguage)} • {locStore.city}
                         </div>
                       </div>
                     </Link>

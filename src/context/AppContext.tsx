@@ -59,9 +59,9 @@ interface AppContextType {
 
   // Cart
   cart: CartItem[];
-  addToCart: (product: Product) => void;
-  removeFromCart: (productId: string) => void;
-  updateCartQuantity: (productId: string, quantity: number) => void;
+  addToCart: (product: Product, selectedRice?: string) => void;
+  removeFromCart: (productId: string, selectedRice?: string) => void;
+  updateCartQuantity: (productId: string, quantity: number, selectedRice?: string) => void;
   clearCart: () => void;
   cartTotal: number;
   cartCount: number;
@@ -138,10 +138,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved || 'maa-ki-rasoi';
   });
 
-  // Products
+  // Products (migrate stale Unsplash URLs & add rice options on seeded demo products while keeping user edits)
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.PRODUCTS) || localStorage.getItem('zenx_products_v1');
-    return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+    if (!saved) return INITIAL_PRODUCTS;
+    try {
+      const parsed: Product[] = JSON.parse(saved);
+      const initialById = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p]));
+      return parsed.map((p) => {
+        const seed = initialById.get(p.id);
+        if (!seed) return p;
+        const needsImageRefresh = !p.imageUrl || p.imageUrl.includes('images.unsplash.com');
+        return {
+          ...p,
+          imageUrl: needsImageRefresh ? seed.imageUrl : p.imageUrl,
+          riceOptions: p.riceOptions || seed.riceOptions,
+          defaultRiceOption: p.defaultRiceOption || seed.defaultRiceOption,
+        };
+      });
+    } catch {
+      return INITIAL_PRODUCTS;
+    }
   });
 
   // Orders
@@ -325,29 +342,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Cart operations
-  const addToCart = (product: Product) => {
+  const getCartKey = (productId: string, selectedRice?: string) => `${productId}::${selectedRice || ''}`;
+
+  const addToCart = (product: Product, selectedRice?: string) => {
+    const effectiveRice = selectedRice ?? product.defaultRiceOption;
+    const targetKey = getCartKey(product.id, effectiveRice);
     setCart(prev => {
-      const existing = prev.find(item => item.product.id === product.id);
+      const existing = prev.find(item => getCartKey(item.product.id, item.selectedRice) === targetKey);
       if (existing) {
         return prev.map(item =>
-          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+          getCartKey(item.product.id, item.selectedRice) === targetKey
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
         );
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, quantity: 1, selectedRice: effectiveRice }];
     });
   };
 
-  const removeFromCart = (productId: string) => {
-    setCart(prev => prev.filter(item => item.product.id !== productId));
+  const removeFromCart = (productId: string, selectedRice?: string) => {
+    setCart(prev =>
+      prev.filter(item =>
+        selectedRice === undefined
+          ? item.product.id !== productId
+          : getCartKey(item.product.id, item.selectedRice) !== getCartKey(productId, selectedRice)
+      )
+    );
   };
 
-  const updateCartQuantity = (productId: string, quantity: number) => {
+  const updateCartQuantity = (productId: string, quantity: number, selectedRice?: string) => {
     if (quantity <= 0) {
-      removeFromCart(productId);
+      removeFromCart(productId, selectedRice);
       return;
     }
+    const targetKey = getCartKey(productId, selectedRice);
     setCart(prev =>
-      prev.map(item => (item.product.id === productId ? { ...item, quantity } : item))
+      prev.map(item =>
+        (selectedRice === undefined ? item.product.id === productId : getCartKey(item.product.id, item.selectedRice) === targetKey)
+          ? { ...item, quantity }
+          : item
+      )
     );
   };
 
@@ -436,7 +470,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isVeg: p.isVeg !== undefined ? p.isVeg : true,
       costToProduce: p.costToProduce || 45,
       rating: 5.0,
-      tags: ['New Launch', 'Fresh']
+      tags: ['New Launch', 'Fresh'],
+      riceOptions: p.riceOptions,
+      defaultRiceOption: p.defaultRiceOption,
+      i18nKey: p.i18nKey,
     }));
 
     const imagesToSave = [
