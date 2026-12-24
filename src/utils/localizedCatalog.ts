@@ -1395,6 +1395,20 @@ export interface ExtraUIStrings {
   uploadedSuccessfully: string;
   changePhotoBtn: string;
   riceChoicesLabel: string;
+  dashboardsMenuLabel: string;
+  dashboardsHubBadge: string;
+  dashboardsHubTitle: string;
+  dashboardsHubSub: string;
+  openDashboardCta: string;
+  vendorDashSummary: string;
+  customerDashSummary: string;
+  shgDashSummary: string;
+  heroDashboardCta: string;
+  firstPageTitle: string;
+  firstPageDesc: string;
+  vendorPoints: [string, string, string];
+  customerPoints: [string, string, string];
+  shgPoints: [string, string, string];
 }
 
 const EXTRA_UI: Record<Language, ExtraUIStrings> = {
@@ -1422,6 +1436,20 @@ const EXTRA_UI: Record<Language, ExtraUIStrings> = {
     uploadedSuccessfully: 'Photo added!',
     changePhotoBtn: 'Upload Custom Photo',
     riceChoicesLabel: 'Enable Rice Choice (Jeera / Basmati / Pulao / Brown)',
+    dashboardsMenuLabel: 'Dashboards',
+    dashboardsHubBadge: 'Ghar Bazaar • Hyperlocal Commerce',
+    dashboardsHubTitle: 'Choose Your Dashboard',
+    dashboardsHubSub: 'Select a workspace below to open Vendor tools, Customer ordering, or SHG cooperative management.',
+    openDashboardCta: 'Open Dashboard',
+    vendorDashSummary: 'Manage your restaurant/shop storefront, menu & prices, live incoming orders, inventory, and UPI/cash ledger.',
+    customerDashSummary: 'Discover nearby home kitchens & artisans, customize orders (including rice options), track delivery & reorder in 1 click.',
+    shgDashSummary: 'Run women Self-Help Group shared catalogs, track every member’s production contribution, and manage group payouts.',
+    heroDashboardCta: 'Open Vendor Dashboard',
+    firstPageTitle: 'Welcome to Ghar Bazaar',
+    firstPageDesc: 'Voice-first digital storefronts for home kitchens, street stalls, and artisans. Choose your dashboard below to continue.',
+    vendorPoints: ['Storefront & AI Builder', 'Menu, Photos & Prices', 'Orders, Inventory & UPI'],
+    customerPoints: ['Browse Nearby Sellers', 'Customize Dish & Rice', 'Live Orders & Reorder'],
+    shgPoints: ['Women SHG Collective', 'Member Work Ledger', 'Shared Catalog & Payouts'],
   },
   hi: {
     restaurantOrBusinessLabel: 'रेस्टोरेंट / दुकान का नाम',
@@ -1447,6 +1475,20 @@ const EXTRA_UI: Record<Language, ExtraUIStrings> = {
     uploadedSuccessfully: 'फोटो जोड़ दी गई!',
     changePhotoBtn: 'नई फोटो अपलोड करें',
     riceChoicesLabel: 'चावल विकल्प जोड़ें (जीरा / बासमती / पुलाव / ब्राउन)',
+    dashboardsMenuLabel: 'डैशबोर्ड',
+    dashboardsHubBadge: 'घर बाज़ार • लोकल डिजिटल प्लेटफॉर्म',
+    dashboardsHubTitle: 'अपना डैशबोर्ड चुनें',
+    dashboardsHubSub: 'नीचे से Vendor, Customer या SHG डैशबोर्ड चुनकर सीधे संबंधित सेक्शन में जाएं।',
+    openDashboardCta: 'डैशबोर्ड खोलें',
+    vendorDashSummary: 'अपनी दुकान/रेस्टोरेंट, मेन्यू, पसंदीदा कीमतें, लाइव ऑर्डर, स्टॉक और UPI खाता प्रबंधित करें।',
+    customerDashSummary: 'आस-पास के होम किचन व कारीगर खोजें, चावल व डिश विकल्प चुनें, ऑर्डर ट्रैक करें और रीऑर्डर करें।',
+    shgDashSummary: 'महिला स्वयं सहायता समूह (SHG) का साझा कैटलॉग, सदस्य योगदान और सीधा भुगतान प्रबंधित करें।',
+    heroDashboardCta: 'विक्रेता डैशबोर्ड खोलें',
+    firstPageTitle: 'घर बाज़ार में आपका स्वागत है',
+    firstPageDesc: 'होम किचन, स्ट्रीट फूड और स्थानीय कारीगरों के लिए सरल डिजिटल प्लेटफॉर्म। आगे बढ़ने के लिए अपना डैशबोर्ड चुनें।',
+    vendorPoints: ['स्टोरफ्रंट व AI बिल्डर', 'मेन्यू, फोटो और कीमतें', 'ऑर्डर, स्टॉक और UPI खाता'],
+    customerPoints: ['आस-पास की दुकानें देखें', 'डिश और चावल चुनें', 'लाइव ऑर्डर व रीऑर्डर'],
+    shgPoints: ['महिला SHG समूह प्रबंधन', 'सदस्य कार्य लेखा', 'साझा कैटलॉग व भुगतान'],
   },
   hinglish: {
     restaurantOrBusinessLabel: 'Restaurant / Business Name',
@@ -1472,6 +1514,20 @@ const EXTRA_UI: Record<Language, ExtraUIStrings> = {
     uploadedSuccessfully: 'Photo add ho gayi!',
     changePhotoBtn: 'Khud ki Photo Upload Karein',
     riceChoicesLabel: 'Rice Option Enable Karein (Jeera / Basmati / Pulao / Brown)',
+    dashboardsMenuLabel: 'Dashboards',
+    dashboardsHubBadge: 'Ghar Bazaar • 3 Role Dashboards',
+    dashboardsHubTitle: 'Apna Dashboard Choose Karein',
+    dashboardsHubSub: 'Niche diye gaye Vendor, Customer ya SHG dashboard par click karke seedhe us section par jaayein.',
+    openDashboardCta: 'Dashboard Kholein',
+    vendorDashSummary: 'Apna restaurant/store, menu aur prices, live orders, inventory aur UPI hisaab manage karein.',
+    customerDashSummary: 'Aas-paas ke sellers dekhein, dish aur rice choose karein, live order track aur 1-click reorder karein.',
+    shgDashSummary: 'Mahila Self-Help Group (SHG) shared catalog, members ke kaam aur payouts ko manage karein.',
+    heroDashboardCta: 'Vendor Dashboard Kholein',
+    firstPageTitle: 'Ghar Bazaar Mein Swagat Hai',
+    firstPageDesc: 'Home kitchens, street vendors aur local karigaron ke liye digital platform. Shuru karne ke liye apna dashboard chunein.',
+    vendorPoints: ['Storefront & AI Builder', 'Menu, Photos & Price', 'Orders, Stock & UPI'],
+    customerPoints: ['Local Sellers Explore', 'Dish & Rice Customize', 'Live Order & Reorder'],
+    shgPoints: ['Women SHG Collective', 'Member Work Ledger', 'Shared Catalog & Payout'],
   },
   mr: {
     restaurantOrBusinessLabel: 'रेस्टॉरंट / दुकानाचे नाव',
@@ -1497,6 +1553,20 @@ const EXTRA_UI: Record<Language, ExtraUIStrings> = {
     uploadedSuccessfully: 'फोटो जोडला गेला!',
     changePhotoBtn: 'नवीन फोटो अपलोड करा',
     riceChoicesLabel: 'भात पर्याय जोडा (जिरा / बासमती / पुलाव / ब्राऊन)',
+    dashboardsMenuLabel: 'डॅशबोर्ड्स',
+    dashboardsHubBadge: 'घर बाजार • ३ डॅशबोर्ड',
+    dashboardsHubTitle: 'तुमचा डॅशबोर्ड निवडा',
+    dashboardsHubSub: 'खालील Vendor, Customer किंवा SHG डॅशबोर्डवर क्लिक करून थेट त्या विभागाकडे जा.',
+    openDashboardCta: 'डॅशबोर्ड उघडा',
+    vendorDashSummary: 'तुमचे रेस्टॉरंट/दुकान, मेन्यू व दर, थेट ऑर्डर्स, साठा आणि UPI हिशोब व्यवस्थापित करा.',
+    customerDashSummary: 'जवळचे विक्रेते शोधा, भात व पदार्थ निवडा, ऑर्डर ट्रॅक करा आणि त्वरित पुन्हा ऑर्डर करा.',
+    shgDashSummary: 'महिला बचत गटाचा (SHG) सामायिक कॅटलॉग, सदस्य उत्पादन व पेआउट्स व्यवस्थापित करा.',
+    heroDashboardCta: 'विक्रेता डॅशबोर्ड उघडा',
+    firstPageTitle: 'घर बाजार मध्ये स्वागत आहे',
+    firstPageDesc: 'घरगुती स्वयंपाकघर, स्ट्रीट फूड आणि स्थानिक कारागिरांसाठी सोपे डिजिटल व्यासपीठ. पुढे जाण्यासाठी डॅशबोर्ड निवडा.',
+    vendorPoints: ['स्टोअर व AI बिल्डर', 'मेन्यू, फोटो व किंमत', 'ऑर्डर, साठा व UPI'],
+    customerPoints: ['जवळचे विक्रेते पहा', 'पदार्थ व भात निवडा', 'थेट ऑर्डर ट्रॅकिंग'],
+    shgPoints: ['महिला बचत गट हब', 'सदस्य काम नोंदणी', 'सामायिक कॅटलॉग व पेआउट'],
   },
   ta: {
     restaurantOrBusinessLabel: 'உணவகம் / கடை பெயர்',
@@ -1522,6 +1592,20 @@ const EXTRA_UI: Record<Language, ExtraUIStrings> = {
     uploadedSuccessfully: 'படம் சேர்க்கப்பட்டது!',
     changePhotoBtn: 'சொந்த படம் பதிவேற்று',
     riceChoicesLabel: 'சாத வகை தேர்வு சேர்க்கவும் (சீரக / பாசுமதி / புலாவ்)',
+    dashboardsMenuLabel: 'டாஷ்போர்டுகள்',
+    dashboardsHubBadge: 'கர் பஜார் • 3 டாஷ்போர்டுகள்',
+    dashboardsHubTitle: 'உங்கள் டாஷ்போர்டைத் தேர்ந்தெடுக்கவும்',
+    dashboardsHubSub: 'நேரடியாக செல்ல கீழே உள்ள Vendor, Customer அல்லது SHG டாஷ்போர்டை கிளிக் செய்யவும்.',
+    openDashboardCta: 'டாஷ்போர்டு திற',
+    vendorDashSummary: 'உங்கள் உணவகம்/கடை, மெனு & விலை, நேரடி ஆர்டர்கள், இருப்பு மற்றும் UPI கணக்கை நிர்வகிக்கவும்.',
+    customerDashSummary: 'அருகிலுள்ள விற்பனையாளர்களைக் கண்டறிந்து, சாத வகை தேர்வு செய்து ஆர்டரை கண்காணிக்கவும்.',
+    shgDashSummary: 'மகளிர் சுயஉதவிக் குழு (SHG) பொது பட்டியல், உறுப்பினர் பங்களிப்பு மற்றும் கொடுப்பனவுகளை நிர்வகிக்கவும்.',
+    heroDashboardCta: 'விற்பனையாளர் டாஷ்போர்டு',
+    firstPageTitle: 'கர் பஜார் உங்களை வரவேற்கிறது',
+    firstPageDesc: 'வீட்டு சமையலறைகள், தெரு உணவு கடைகள் மற்றும் கைவினைக் கலைஞர்களுக்கான எளிய தளம். தொடர டாஷ்போர்டைத் தேர்ந்தெடுக்கவும்.',
+    vendorPoints: ['கடை & AI உருவாக்கி', 'மெனு, படம் & விலை', 'ஆர்டர், இருப்பு & UPI'],
+    customerPoints: ['அருகிலுள்ள கடைகள்', 'உணவு & சாதம் தேர்வு', 'ஆர்டர் நிலை & மறுஆர்டர்'],
+    shgPoints: ['மகளிர் குழு மையம்', 'உறுப்பினர் பங்களிப்பு', 'பொது பட்டியல் & வருவாய்'],
   },
 };
 

@@ -14,6 +14,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { Language } from '../types';
 import { getUI } from '../utils/i18n';
+import { getLocalizedStore } from '../utils/localizedCatalog';
 
 const STORAGE_KEY = 'gharbazaar_guidance_checklist_v1';
 
@@ -120,7 +121,7 @@ export const BusinessGuidancePage: React.FC = () => {
             <span>{ui.guidance.badge}</span>
           </div>
           <h1 className="font-display font-black text-2xl sm:text-3xl text-forest-950">
-            {ui.guidance.titlePrefix} {currentStore.name}
+            {ui.guidance.titlePrefix} {getLocalizedStore(currentStore, userLanguage).name}
           </h1>
           <p className="text-xs sm:text-sm text-charcoal-600 mt-1 max-w-2xl">
             {ui.guidance.subtitle}

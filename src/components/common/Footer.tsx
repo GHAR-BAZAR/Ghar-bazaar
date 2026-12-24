@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Store, ShieldCheck, Heart, Sparkles, Phone, ArrowUpRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getUI } from '../../utils/i18n';
@@ -7,6 +7,16 @@ import { getUI } from '../../utils/i18n';
 export const Footer: React.FC = () => {
   const { userLanguage, setUserRole } = useApp();
   const ui = getUI(userLanguage);
+  const location = useLocation();
+
+  // Keep the very first homepage (/) minimal and clean without a heavy multi-column footer
+  if (location.pathname === '/') {
+    return (
+      <footer className="border-t border-sand-300 bg-sand-100/90 py-4 px-4 text-center text-xs text-charcoal-500">
+        © {new Date().getFullYear()} {ui.footer.copyright}
+      </footer>
+    );
+  }
 
   return (
     <footer className="bg-forest-800 text-sand-200 mt-16">
